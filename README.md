@@ -256,6 +256,7 @@ configure Prisma, replacing the older `package.json`-based setup.
 | `npm run start` | Runs a production build you've already built |
 | `npm run lint` | Checks the code style with ESLint |
 | `npm test` | Runs the automated test suite once |
+| `npm run test:e2e` | Runs the Playwright end-to-end tests against a real local database |
 | `npm run db:seed` | Fills the database with demo data |
 | `npm run db:migrate` | Applies database schema changes |
 | `npm run db:studio` | Opens Prisma Studio — a visual browser for your database |
@@ -341,6 +342,26 @@ math, insurance rules, and what happens when two requests conflict). CI runs the
 type-checking, linting, tests, and a production build — on every push and pull request to `main`
 (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
+### End-to-end tests (Playwright)
+
+```bash
+npm run test:e2e
+```
+
+While the tests above mock the database, these drive a real browser against a real Postgres
+database to check the checkout and bidding flows the way a user actually experiences them: adding
+a listing to the cart, filling out shipping, and placing an order; and placing bids, including two
+browser sessions bidding on the same auction listing at the same instant, to confirm the database
+really does let only one of them win.
+
+`e2e/global-setup.ts` seeds two fixed, dedicated listings before every run so the tests don't
+depend on whatever the randomized demo seed happened to produce. It (and the app under test, which
+`playwright.config.ts` starts for you) always connect to the disposable local Postgres in `.env` —
+never the shared database in `.env.local` — because these tests create real Orders and Bids. Run
+`npm run db:migrate && npm run db:seed` against a local Postgres first if you haven't already (see
+[Getting Started](#getting-started)). CI runs this suite in its own job against a throwaway
+Postgres service container (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
 ## Security
 
 - **Rate limiting** — repeated requests from the same IP address to login, sign-up, bidding, search,
@@ -401,15 +422,12 @@ Because this is a demo/portfolio project, a few things are intentionally simulat
   real emails get sent, and no blockchain is involved.
 - Product photos are generated as gradient placeholders (`src/lib/mock-image.ts`) rather than real
   product photography, except for a handful of blog/drop cover images in `public/images/`.
-- There's no automated browser testing (like Playwright) yet — the test suite covers the business
-  logic and Server Actions, but full user flows are checked manually.
 - Uploads saved to local disk (used automatically in development, in `src/lib/uploads.ts`) don't
   survive a redeploy or a serverless cold start — this fallback is meant for local development only,
   not production, unless Vercel Blob is connected.
 
 ## Future Improvements
 
-- Automated end-to-end browser tests for the checkout and bidding flows (e.g. with Playwright).
 - Real payment processing (orders currently settle instantly into a simulated "escrow" state).
 - Real transactional emails (order confirmations, outbid notifications, authentication decisions).
 - An image optimization pass on the images already committed to `public/images/`.

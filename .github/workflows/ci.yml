@@ -40,3 +40,60 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flexvault
+          POSTGRES_PASSWORD: flexvault
+          POSTGRES_DB: flexvault_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Checkout/bidding E2E tests create real Orders and Bids against this
+      # throwaway service container — never a shared/production database.
+      DATABASE_URL: "postgresql://flexvault:flexvault@localhost:5432/flexvault_e2e?schema=public"
+      AUTH_SECRET: "ci-placeholder-secret-not-used-in-prod"
+      NEXTAUTH_URL: "http://localhost:3100"
+      AUTH_GOOGLE_ID: ""
+      AUTH_GOOGLE_SECRET: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed database
+        run: npm run db:seed
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
