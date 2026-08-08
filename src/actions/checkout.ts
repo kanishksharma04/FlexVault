@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
+import { sendEmail } from "@/lib/email";
+import { orderConfirmationEmail } from "@/lib/email-templates";
 import { SELLER_TIER_COMMISSION, INSURANCE_THRESHOLD_INR, INSURANCE_RATE, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 
 export type CheckoutState = {
@@ -46,7 +48,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
 
   const listings = await db.listing.findMany({
     where: { id: { in: listingIds }, status: "ACTIVE" },
-    include: { seller: true },
+    include: { seller: true, product: true },
   });
 
   if (listings.length !== listingIds.length) {
@@ -104,6 +106,22 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
 
   if (!orderIds) {
     return { error: "One or more items in your cart were just purchased by someone else." };
+  }
+
+  if (session.user.email) {
+    const total = listings.reduce((sum, listing) => {
+      const insuranceOpted = listing.price >= INSURANCE_THRESHOLD_INR && insuranceListingIds.has(listing.id);
+      return sum + listing.price + (insuranceOpted ? Math.round(listing.price * INSURANCE_RATE) : 0);
+    }, 0);
+
+    sendEmail({
+      to: session.user.email,
+      ...orderConfirmationEmail({
+        buyerName: session.user.name || "there",
+        items: listings.map((listing) => ({ productName: listing.product.name, price: listing.price })),
+        total,
+      }),
+    });
   }
 
   revalidatePath("/dashboard/buyer");

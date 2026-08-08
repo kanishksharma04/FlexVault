@@ -5,11 +5,15 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
+import { sendEmail } from "@/lib/email";
+import { outbidEmail } from "@/lib/email-templates";
 
 export type PlaceBidState = {
   error?: string;
   success?: boolean;
 };
+
+type OutbidNotice = { email: string; name: string } | null;
 
 export async function placeBid(_prev: PlaceBidState, formData: FormData): Promise<PlaceBidState> {
   const session = await auth();
@@ -30,28 +34,40 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
   // transaction, so two bids racing to beat the same current top can't both
   // succeed — Postgres aborts the loser with a serialization failure (P2034)
   // instead of silently accepting two "highest" bids.
-  let result: PlaceBidState;
+  type Outcome =
+    | { success: true; outbidNotice: OutbidNotice; productName: string }
+    | { success: false; error: string };
+
+  let outcome: Outcome;
   try {
-    result = await db.$transaction(
-      async (tx) => {
+    outcome = await db.$transaction(
+      async (tx): Promise<Outcome> => {
         const listing = await tx.listing.findUnique({
           where: { id: listingId },
-          include: { bids: { orderBy: { amount: "desc" }, take: 1 } },
+          include: {
+            bids: {
+              orderBy: { amount: "desc" },
+              take: 1,
+              include: { bidder: { select: { id: true, name: true, email: true } } },
+            },
+            product: { select: { name: true } },
+          },
         });
 
         if (!listing || listing.listingType !== "AUCTION" || listing.status !== "ACTIVE") {
-          return { error: "This auction is no longer active." };
+          return { success: false, error: "This auction is no longer active." };
         }
         if (listing.sellerId === session.user.id) {
-          return { error: "You cannot bid on your own listing." };
+          return { success: false, error: "You cannot bid on your own listing." };
         }
         if (listing.auctionEndsAt && listing.auctionEndsAt < new Date()) {
-          return { error: "This auction has ended." };
+          return { success: false, error: "This auction has ended." };
         }
 
-        const currentTop = listing.bids[0]?.amount ?? listing.price * 0.8;
+        const previousTop = listing.bids[0] ?? null;
+        const currentTop = previousTop?.amount ?? listing.price * 0.8;
         if (amount <= currentTop) {
-          return { error: `Bid must be higher than ₹${currentTop.toLocaleString("en-IN")}.` };
+          return { success: false, error: `Bid must be higher than ₹${currentTop.toLocaleString("en-IN")}.` };
         }
 
         await tx.bid.updateMany({
@@ -62,7 +78,14 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
           data: { listingId, bidderId: session.user.id, amount, status: "ACTIVE" },
         });
 
-        return { success: true };
+        // The previous top bidder (if any, and if it isn't this same bidder
+        // raising their own bid) gets notified they've been outbid.
+        const outbidNotice: OutbidNotice =
+          previousTop && previousTop.bidderId !== session.user.id && previousTop.bidder.email
+            ? { email: previousTop.bidder.email, name: previousTop.bidder.name || "there" }
+            : null;
+
+        return { success: true, outbidNotice, productName: listing.product.name };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
@@ -73,6 +96,14 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
     throw err;
   }
 
-  if (result.success && productSlug) revalidatePath(`/product/${productSlug}`);
-  return result;
+  if (!outcome.success) return { error: outcome.error };
+
+  if (productSlug) revalidatePath(`/product/${productSlug}`);
+  if (outcome.outbidNotice) {
+    sendEmail({
+      to: outcome.outbidNotice.email,
+      ...outbidEmail({ bidderName: outcome.outbidNotice.name, productName: outcome.productName, newTopBid: amount, productSlug }),
+    });
+  }
+  return { success: true };
 }

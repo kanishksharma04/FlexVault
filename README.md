@@ -221,6 +221,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | No | Leave blank and the "Sign in with Google" button just won't show up |
 | `BLOB_READ_WRITE_TOKEN` | No | Leave blank and file uploads save to your local disk instead. Vercel sets this automatically if you connect a Blob store |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | No | Leave blank and rate limiting is simply skipped. Set these (via Vercel's Storage tab or the Upstash console) to throttle repeated login/search/bid/upload requests |
+| `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need
 `DATABASE_URL`, `AUTH_SECRET`, and `NEXTAUTH_URL` to run the app — every optional feature above
@@ -313,6 +314,10 @@ search or file uploads:
   certificate hash + QR code, since this is a demo) or rejects it with a required reason.
 - **Insurance** — optional at checkout, turned on by default for items worth ₹10,000 or more, and
   added into the checkout total.
+- **Notifications** — placing an order, getting outbid, and an authentication decision each send an
+  email (via `src/lib/email.ts`) to the buyer, the outbid bidder, or the seller respectively. Real
+  delivery only kicks in once a Resend API key is connected — see
+  [Environment Variables](#environment-variables).
 - **Why two buyers can't both "win" the same item** — placing an order runs inside a single database
   transaction (a set of changes that either all happen or none do), and a listing can only flip from
   `ACTIVE` to `SOLD` once. If two people try to buy the same listing at the same instant, the
@@ -418,18 +423,19 @@ else about the app is tied to Vercel specifically:
 
 Because this is a demo/portfolio project, a few things are intentionally simulated rather than real:
 
-- Payments, sending real emails, and certificate hashes are all faked — no real money moves, no
-  real emails get sent, and no blockchain is involved.
+- Payments and certificate hashes are faked — no real money moves and no blockchain is involved.
 - Product photos are generated as gradient placeholders (`src/lib/mock-image.ts`) rather than real
   product photography, except for a handful of blog/drop cover images in `public/images/`.
 - Uploads saved to local disk (used automatically in development, in `src/lib/uploads.ts`) don't
   survive a redeploy or a serverless cold start — this fallback is meant for local development only,
   not production, unless Vercel Blob is connected.
+- Order confirmations, outbid notices, and authentication decisions are logged to the console
+  instead of emailed (`src/lib/email.ts`) unless a Resend API key is connected — see
+  [Environment Variables](#environment-variables).
 
 ## Future Improvements
 
 - Real payment processing (orders currently settle instantly into a simulated "escrow" state).
-- Real transactional emails (order confirmations, outbid notifications, authentication decisions).
 - An image optimization pass on the images already committed to `public/images/`.
 
 ## Troubleshooting

@@ -1,0 +1,57 @@
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  html: string;
+}
+
+interface EmailAdapter {
+  send(message: EmailMessage): Promise<void>;
+}
+
+/**
+ * Dev/CI fallback for when no Resend API key is configured — logs instead
+ * of sending, the same way rate limiting quietly no-ops without Upstash
+ * credentials (see src/lib/rate-limit.ts).
+ */
+class ConsoleEmailAdapter implements EmailAdapter {
+  async send(message: EmailMessage) {
+    console.log(`[email:dev] → ${message.to} — ${message.subject}`);
+  }
+}
+
+/**
+ * Real delivery via Resend's HTTP API, used automatically once
+ * RESEND_API_KEY is set. Plain fetch rather than the `resend` SDK — it's a
+ * single POST endpoint, so a dependency isn't buying anything here.
+ */
+class ResendEmailAdapter implements EmailAdapter {
+  async send(message: EmailMessage) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM || "Flex Vault <vault@flexvault.in>",
+        to: message.to,
+        subject: message.subject,
+        html: message.html,
+      }),
+    });
+    if (!res.ok) {
+      console.error(`[email] Resend request failed (${res.status}): ${await res.text()}`);
+    }
+  }
+}
+
+const emailAdapter: EmailAdapter = process.env.RESEND_API_KEY ? new ResendEmailAdapter() : new ConsoleEmailAdapter();
+
+/**
+ * Fire-and-forget notification send. Never throws — a failed email must
+ * never roll back or block the order/bid/authentication action that
+ * triggered it, so callers don't need to await this.
+ */
+export function sendEmail(message: EmailMessage): void {
+  emailAdapter.send(message).catch((err) => console.error("[email] send failed:", err));
+}

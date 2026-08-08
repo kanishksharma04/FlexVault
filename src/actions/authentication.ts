@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateCertificateHash } from "@/lib/business/certificate";
+import { sendEmail } from "@/lib/email";
+import { authenticationDecisionEmail } from "@/lib/email-templates";
 
 export async function reviewAuthentication(
   recordId: string,
@@ -18,7 +20,10 @@ export async function reviewAuthentication(
     return { error: "A reason is required to reject a listing." };
   }
 
-  const record = await db.authenticationRecord.findUnique({ where: { id: recordId } });
+  const record = await db.authenticationRecord.findUnique({
+    where: { id: recordId },
+    include: { listing: { include: { seller: true, product: true } } },
+  });
   if (!record || record.status !== "PENDING") return { error: "This item has already been reviewed." };
 
   await db.authenticationRecord.update({
@@ -36,6 +41,18 @@ export async function reviewAuthentication(
     where: { id: record.listingId },
     data: { status: decision === "APPROVED" ? "ACTIVE" : "REJECTED" },
   });
+
+  if (record.listing.seller.email) {
+    sendEmail({
+      to: record.listing.seller.email,
+      ...authenticationDecisionEmail({
+        sellerName: record.listing.seller.name || "there",
+        productName: record.listing.product.name,
+        decision,
+        notes,
+      }),
+    });
+  }
 
   revalidatePath("/dashboard/admin/authentication");
   revalidatePath("/dashboard/admin");

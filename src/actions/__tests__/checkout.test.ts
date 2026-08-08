@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
+import { sendEmail } from "@/lib/email";
 import { submitOrder } from "../checkout";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
@@ -26,6 +27,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 const session = {
   user: { id: "buyer1", role: "BUYER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
@@ -50,7 +52,12 @@ function formData(entries: Record<string, string | string[]>) {
 
 function mockListing(overrides: { price: number; sellerTier: string; isProMember: boolean }) {
   mockDb.listing.findMany.mockResolvedValue([
-    { id: "l1", price: overrides.price, seller: { sellerTier: overrides.sellerTier, isProMember: overrides.isProMember } },
+    {
+      id: "l1",
+      price: overrides.price,
+      seller: { sellerTier: overrides.sellerTier, isProMember: overrides.isProMember },
+      product: { name: "Air Jordan 1 Retro" },
+    },
   ]);
   mockDb.address.create.mockResolvedValue({ id: "addr1" });
   mockDb.order.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
@@ -150,5 +157,25 @@ describe("submitOrder", () => {
 
     expect(result.error).toMatch(/purchased by someone else/i);
     expect(mockDb.order.create).not.toHaveBeenCalled();
+  });
+
+  it("emails an order confirmation to the buyer when the order succeeds", async () => {
+    mockAuth.mockResolvedValue({ user: { ...session.user, name: "Aditya", email: "buyer@flexvault.in" } });
+    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+
+    await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "buyer@flexvault.in", subject: expect.stringMatching(/order/i) })
+    );
+  });
+
+  it("skips the email when the buyer has no email on file", async () => {
+    mockAuth.mockResolvedValue(session); // session.user.email === ""
+    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+
+    await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

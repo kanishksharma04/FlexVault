@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { rateLimitAction } from "@/lib/rate-limit";
+import { sendEmail } from "@/lib/email";
 import { placeBid } from "../bids";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
@@ -21,6 +22,7 @@ vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimitAction: vi.fn() }));
+vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 const session = {
   user: { id: "bidder1", role: "BUYER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
@@ -32,13 +34,29 @@ function formData(entries: Record<string, string>) {
   return fd;
 }
 
-function mockActiveAuction(overrides: { price: number; topBid?: number; auctionEndsAt?: Date | null }) {
+function mockActiveAuction(overrides: {
+  price: number;
+  topBid?: number;
+  auctionEndsAt?: Date | null;
+  previousBidder?: { id: string; name: string | null; email: string | null };
+}) {
   mockDb.listing.findUnique.mockResolvedValue({
+    sellerId: "seller1",
     listingType: "AUCTION",
     status: "ACTIVE",
     price: overrides.price,
     auctionEndsAt: overrides.auctionEndsAt ?? null,
-    bids: overrides.topBid !== undefined ? [{ amount: overrides.topBid }] : [],
+    product: { name: "Air Jordan 1 Retro" },
+    bids:
+      overrides.topBid !== undefined
+        ? [
+            {
+              amount: overrides.topBid,
+              bidderId: overrides.previousBidder?.id ?? "previous-bidder",
+              bidder: overrides.previousBidder ?? { id: "previous-bidder", name: "Priya", email: "priya@flexvault.in" },
+            },
+          ]
+        : [],
   });
 }
 
@@ -132,6 +150,35 @@ describe("placeBid", () => {
       expect.any(Function),
       expect.objectContaining({ isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     );
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "priya@flexvault.in", subject: expect.stringMatching(/outbid/i) })
+    );
+  });
+
+  it("doesn't email an outbid notice when the previous top bidder has no email on file", async () => {
+    mockAuth.mockResolvedValue(session);
+    mockActiveAuction({ price: 1000, topBid: 1000, previousBidder: { id: "previous-bidder", name: "Priya", email: null } });
+    mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
+    mockDb.bid.create.mockResolvedValue({ id: "bid1" });
+
+    await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
+
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("doesn't email an outbid notice when the bidder is raising their own top bid", async () => {
+    mockAuth.mockResolvedValue(session);
+    mockActiveAuction({
+      price: 1000,
+      topBid: 1000,
+      previousBidder: { id: "bidder1", name: "Same Bidder", email: "bidder1@flexvault.in" },
+    });
+    mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
+    mockDb.bid.create.mockResolvedValue({ id: "bid1" });
+
+    await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
+
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("surfaces a friendly error when two racing bids conflict at the database level", async () => {
