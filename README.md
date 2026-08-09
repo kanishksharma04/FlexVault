@@ -65,6 +65,7 @@ what their role permits.
 | **Selling** | A 6-step guided flow for listing an item, with an automatic price suggestion (based on recent sales and current trend) and photo upload with server-side checks that the files are really images |
 | **Bidding** | Live auctions. The database guarantees two people can't both "win" the same bid at the same instant |
 | **Authentication queue** | Every new listing starts as "pending" until an admin or authenticator reviews it — approving it (which issues a certificate + QR code) or rejecting it with a reason |
+| **Notifications** | Placing an order, getting outbid, and an authentication decision each send an email — to your console in local dev, or for real once Resend is connected |
 | **Seller tiers & Pro membership** | Sellers move from Bronze to Platinum as they sell more, unlocking lower fees and faster payouts. A paid "Pro" membership adds an extra discount on top |
 | **Trend intelligence** | A configurable formula scores how "hot" each product is right now, shown across the site and in a public "Hype Feed" |
 | **Dashboards** | A different dashboard for each role — buyers see orders/wishlist/bids, sellers see their listings/sales/payouts, admins see everything plus the authentication queue |
@@ -120,9 +121,11 @@ actually allowed to.
 | Client-side data fetching | TanStack Query, used sparingly | For the handful of things that need live updates without a full page reload |
 | File uploads | A small "storage adapter" — uses Vercel Blob if configured, otherwise saves to local disk in development | So uploads work out of the box locally, without needing a cloud account |
 | Rate limiting | Upstash Redis | Slows down repeated requests (login attempts, searches, etc.) from the same IP address. Does nothing if not configured |
+| Email | A small "email adapter" — uses Resend if configured, otherwise logs the email to the console | So order/bid/authentication emails work the same way locally as uploads and rate limiting do — real once connected, harmless when not |
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
-| Testing | Vitest + Testing Library | Runs the automated test suite |
-| CI | GitHub Actions | Automatically type-checks, lints, tests, and builds the app on every push/PR to `main` |
+| Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
+| E2E testing | Playwright | Drives a real browser against a real local database for the checkout and bidding flows |
+| CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
 
 ## Project Structure
 
@@ -160,6 +163,7 @@ src/
     auth-guards.ts        Shared "is this user allowed to do this?" helper functions
     db.ts                 The single shared database connection
     rate-limit.ts          The Upstash-based rate limiter
+    email.ts, email-templates.ts  The Resend-based email adapter and its message templates
     uploads.ts             Picks where uploaded files get saved (cloud storage or local disk)
     file-signature.ts       Checks that an uploaded file really is an image, not just labeled as one
     theme.ts                Small helper that flips the site between light and dark mode
@@ -171,6 +175,8 @@ prisma/
   seed.ts                 Fills the database with realistic demo data
   migrations/              The history of database schema changes
 scripts/                 One-off maintenance scripts (fixing data, backfills, etc.)
+e2e/                     Playwright end-to-end tests for checkout and bidding (see Testing below)
+playwright.config.ts     Playwright configuration — starts the app and seeds e2e/ fixtures for you
 ```
 
 ## Getting Started
@@ -200,7 +206,7 @@ for what each one is for.
 
 ```bash
 npx prisma migrate dev   # creates all the tables
-npm run db:seed          # fills them with demo data — ~60 products, 190+ listings, users, orders, and more
+npm run db:seed          # fills them with demo data — 84 products, ~250 listings, users, orders, and more
 ```
 
 ### 4. Start the app
@@ -391,15 +397,16 @@ Postgres service container (see [`.github/workflows/ci.yml`](.github/workflows/c
 ## Deployment
 
 This project is set up for [Vercel](https://vercel.com) (see the `.vercel/` folder), which pairs
-naturally with Next.js and with the two optional integrations (Vercel Blob and Upstash). Nothing
-else about the app is tied to Vercel specifically:
+naturally with Next.js and with the optional integrations (Vercel Blob, Upstash, and Resend).
+Nothing else about the app is tied to Vercel specifically:
 
 1. Set up a PostgreSQL database and set `DATABASE_URL`.
 2. Set `AUTH_SECRET` and `NEXTAUTH_URL` (your live site's URL).
-3. Optionally connect Vercel Blob (`BLOB_READ_WRITE_TOKEN`) and Upstash Redis
-   (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) for uploads that survive redeploys and for
-   rate limiting — without them, the app still works, just with local-disk uploads and no rate
-   limiting.
+3. Optionally connect Vercel Blob (`BLOB_READ_WRITE_TOKEN`), Upstash Redis
+   (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), and Resend (`RESEND_API_KEY` /
+   `EMAIL_FROM`) for uploads that survive redeploys, rate limiting, and real order/bid/authentication
+   emails — without them, the app still works, just with local-disk uploads, no rate limiting, and
+   emails logged to the console instead of sent.
 4. Run `npx prisma migrate deploy` against your production database as part of your build/deploy
    step.
 5. Run `npm run build && npm start`, or just deploy through Vercel's Next.js integration.
@@ -415,9 +422,10 @@ else about the app is tied to Vercel specifically:
   the request was tampered with.
 - **Splitting the login config in two.** As explained above, this keeps the fast "Edge" redirect
   lightweight by not pulling database or password-hashing code into a runtime that can't use them.
-- **Optional infrastructure degrades gracefully.** Rate limiting and cloud file storage are treated
-  as enhancements, not requirements. The app runs completely locally with nothing more than a
-  database and a login secret configured.
+- **Optional infrastructure degrades gracefully.** Rate limiting, cloud file storage, and email
+  delivery are all treated as enhancements, not requirements — each one quietly no-ops (or logs to
+  the console) instead of crashing when it isn't configured. The app runs completely locally with
+  nothing more than a database and a login secret configured.
 
 ## Known Limitations
 
@@ -446,6 +454,7 @@ Because this is a demo/portfolio project, a few things are intentionally simulat
 | The "Sign in with Google" button doesn't show up | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` aren't set | This is expected — Google sign-in is optional and hides itself when not configured |
 | Uploaded images disappear after a redeploy | No cloud storage (Vercel Blob) is connected | Connect Vercel Blob, or accept that local-disk uploads are for development only |
 | Rate limiting doesn't seem to do anything locally | Upstash environment variables aren't set | This is expected in development — rate limiting quietly does nothing without `UPSTASH_REDIS_REST_URL`/`TOKEN` |
+| Order/bid/authentication emails never arrive | `RESEND_API_KEY` isn't set | This is expected in development — check your terminal instead, `src/lib/email.ts` logs each email there until a Resend key is connected |
 | `prisma migrate dev` can't reach the database | `DATABASE_URL` points somewhere unreachable | Make sure Postgres is actually running and the connection string/credentials are correct |
 | `npm run db:seed` doesn't pick up `.env.local` when run directly | `tsx prisma/seed.ts` doesn't automatically load env files the way Next.js does | Export `DATABASE_URL` in your shell first, or run it through a tool that loads `.env.local` for you |
 
@@ -465,6 +474,11 @@ all simulated for demo purposes.
 Yes, both are entirely optional. The app falls back to saving uploads locally and skips rate
 limiting if they're not configured. See [Environment Variables](#environment-variables).
 
+**Are the order/bid/authentication emails real?**
+Only if you connect a Resend API key. Without one, `src/lib/email.ts` logs each email to the
+console instead of sending it — the same pattern uploads and rate limiting use when their
+integrations aren't configured.
+
 ## Contributing
 
 This started as a personal/portfolio project, so there's no formal contribution process yet. If
@@ -472,7 +486,8 @@ you'd still like to contribute:
 
 1. Fork the repository and create a new branch for your change.
 2. Before opening a pull request, run `npm run lint`, `npx tsc --noEmit`, and `npm test` — CI runs
-   all three, plus a production build, on every pull request.
+   all three, plus a production build, on every pull request. If you touched checkout or bidding,
+   also run `npm run test:e2e` locally — CI runs it too, in its own job against a throwaway Postgres.
 3. Follow the existing pattern in Server Actions: validate the input, re-check the user's
    permission/ownership against the database, and explicitly list which fields are allowed to
    change (rather than saving whatever the browser sent as-is).
@@ -488,5 +503,6 @@ example, the MIT license) and update this section.
 
 Built with [Next.js](https://nextjs.org), [Prisma](https://www.prisma.io),
 [Auth.js](https://authjs.dev), [Radix UI](https://www.radix-ui.com),
-[shadcn/ui](https://ui.shadcn.com) conventions, [Tailwind CSS](https://tailwindcss.com), and
-[Framer Motion](https://www.framer.com/motion/).
+[shadcn/ui](https://ui.shadcn.com) conventions, [Tailwind CSS](https://tailwindcss.com),
+[Framer Motion](https://www.framer.com/motion/), [Playwright](https://playwright.dev), and
+[Resend](https://resend.com).
