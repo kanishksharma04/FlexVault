@@ -1,13 +1,22 @@
+<div align="center">
+
 # Flex Vault
 
 **Drip. Verified. Delivered.**
+
+### 🔗 [flex-vault.vercel.app](https://flex-vault.vercel.app)
+
+[![CI](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml/badge.svg)](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue?logo=typescript)](https://www.typescriptlang.org)
+[![License](https://img.shields.io/badge/license-proprietary-lightgrey)](#license)
+
+</div>
 
 Flex Vault is India's authenticated marketplace for hype culture — sneakers, streetwear, diecast
 collectibles, watches, and accessories. It's a full-stack web app where every item is checked by a
 human before it's allowed to sell, sellers earn better rates the more they sell, and prices are
 guided by how "trending" an item currently is.
-
-[![CI](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml/badge.svg)](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml)
 
 ---
 
