@@ -48,6 +48,7 @@ async function main() {
     db.authenticationRecord.deleteMany(),
     db.listing.deleteMany(),
     db.trendScore.deleteMany(),
+    db.pricePoint.deleteMany(),
     db.trendWeightConfig.deleteMany(),
     db.product.deleteMany(),
     db.category.deleteMany(),
@@ -266,6 +267,25 @@ async function main() {
       });
     }
     await db.trendScore.createMany({ data: entries });
+  }
+
+  // ── Price history (market terminal) ─────────────────────────────────
+  console.log("Seeding price history...");
+  for (const { product, priceRange } of products) {
+    const [lo, hi] = priceRange;
+    const floor = Math.round(lo * 0.85);
+    const ceil = Math.round(hi * 1.15);
+    let price = randInt(lo, hi);
+    const entries = [];
+    for (let day = 29; day >= 0; day--) {
+      price = Math.max(floor, Math.min(ceil, Math.round(price * (1 + randFloat(-4, 4) / 100))));
+      entries.push({
+        productId: product.id,
+        price,
+        recordedAt: new Date(Date.now() - day * 86_400_000),
+      });
+    }
+    await db.pricePoint.createMany({ data: entries });
   }
 
   // ── Listings, authentication records, orders, bids ──────────────────

@@ -18,6 +18,7 @@ export type ProductCardData = {
   fromPrice: number | null;
   trendScore: number;
   listingCount: number;
+  priceChangePercent?: number | null;
 };
 
 export function ProductCard({ product, className }: { product: ProductCardData; className?: string }) {
@@ -88,8 +89,14 @@ export function ProductCard({ product, className }: { product: ProductCardData; 
           <div className="mt-1 flex items-center justify-between">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">From</p>
-              <p className="font-mono text-sm font-bold text-acid">
+              <p className="flex items-center gap-1.5 font-mono text-sm font-bold text-acid">
                 {product.fromPrice ? `₹${product.fromPrice.toLocaleString("en-IN")}` : "No listings"}
+                {product.priceChangePercent != null && Math.abs(product.priceChangePercent) >= 0.1 && (
+                  <span className={cn("text-[10px] font-bold", product.priceChangePercent >= 0 ? "text-acid" : "text-hype")}>
+                    {product.priceChangePercent >= 0 ? "▲" : "▼"}
+                    {Math.abs(product.priceChangePercent)}%
+                  </span>
+                )}
               </p>
             </div>
             <div className="text-right">

@@ -7,6 +7,7 @@ import { CertificatePreview } from "@/components/pdp/certificate-preview";
 import { WatchlistButton } from "@/components/pdp/watchlist-button";
 import { TrendGauge } from "@/components/vault/trend-gauge";
 import { TrendSparkline } from "@/components/vault/trend-sparkline";
+import { PriceChart } from "@/components/vault/price-chart";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { ProductCard } from "@/components/vault/product-card";
 import { Badge } from "@/components/ui/badge";
@@ -156,6 +157,13 @@ export default async function ProductPage({ params }: Props) {
           <p className="text-sm leading-relaxed text-muted-foreground">{product.description}</p>
         </div>
       </div>
+
+      {product.priceHistory.length > 1 && (
+        <div className="mt-10 border border-border bg-card p-4 sm:p-6">
+          <SectionHeading eyebrow="Market" title="PRICE HISTORY" className="mb-6" />
+          <PriceChart history={product.priceHistory} />
+        </div>
+      )}
 
       {approvedListing?.authenticationRecord?.certificateHash && (
         <div className="mt-10">

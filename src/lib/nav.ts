@@ -10,6 +10,7 @@ export const CATEGORY_NAV = [
 export const PRIMARY_NAV = [
   { label: "Drops", href: "/drops" },
   { label: "Hype Feed", href: "/trend" },
+  { label: "Market", href: "/market" },
   { label: "Editorial", href: "/blog" },
   { label: "How It Works", href: "/how-it-works" },
 ];

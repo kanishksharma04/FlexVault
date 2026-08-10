@@ -1,6 +1,7 @@
 import { Hero } from "@/components/landing/hero";
 import { CategoryTiles } from "@/components/landing/category-tiles";
 import { TrendingGrid } from "@/components/landing/trending-grid";
+import { MarketMoversSection } from "@/components/landing/market-movers-section";
 import { DropSection } from "@/components/landing/drop-section";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Testimonials } from "@/components/landing/testimonials";
@@ -32,6 +33,7 @@ export default async function Home() {
         />
       )}
       <TrendingGrid products={trending} />
+      <MarketMoversSection />
       <HowItWorks />
       <Testimonials />
       <ClosingCta />

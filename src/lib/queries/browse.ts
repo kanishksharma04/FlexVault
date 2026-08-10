@@ -124,6 +124,7 @@ export async function getProductBySlug(slug: string) {
         },
       },
       trendHistory: { orderBy: { calculatedAt: "asc" }, take: 14 },
+      priceHistory: { orderBy: { recordedAt: "asc" }, take: 30 },
     },
   });
   return product;

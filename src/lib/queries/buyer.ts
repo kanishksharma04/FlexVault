@@ -28,6 +28,41 @@ export async function getBuyerVaultItems(userId: string) {
   });
 }
 
+export async function getBuyerPortfolio(userId: string) {
+  const orders = await db.order.findMany({
+    where: { buyerId: userId, status: "DELIVERED" },
+    orderBy: { createdAt: "desc" },
+    include: {
+      listing: {
+        include: {
+          product: {
+            include: {
+              priceHistory: { orderBy: { recordedAt: "desc" }, take: 1 },
+              listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const holdings = orders.map((order) => {
+    const product = order.listing.product;
+    const costBasis = order.price;
+    const currentPrice = product.priceHistory[0]?.price ?? product.listings[0]?.price ?? costBasis;
+    const pnlAbs = Math.round((currentPrice - costBasis) * 100) / 100;
+    const pnlPercent = costBasis === 0 ? 0 : Math.round((pnlAbs / costBasis) * 1000) / 10;
+    return { orderId: order.id, product, purchasedAt: order.createdAt, costBasis, currentPrice, pnlAbs, pnlPercent };
+  });
+
+  const totalInvested = Math.round(holdings.reduce((sum, h) => sum + h.costBasis, 0) * 100) / 100;
+  const totalCurrentValue = Math.round(holdings.reduce((sum, h) => sum + h.currentPrice, 0) * 100) / 100;
+  const totalPnlAbs = Math.round((totalCurrentValue - totalInvested) * 100) / 100;
+  const totalPnlPercent = totalInvested === 0 ? 0 : Math.round((totalPnlAbs / totalInvested) * 1000) / 10;
+
+  return { holdings, totalInvested, totalCurrentValue, totalPnlAbs, totalPnlPercent };
+}
+
 export async function getBuyerWatchlist(userId: string) {
   return db.watchlistItem.findMany({
     where: { userId },
