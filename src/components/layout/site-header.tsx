@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Search, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
 import { CATEGORY_NAV, PRIMARY_NAV } from "@/lib/nav";
 import { UserMenu, AuthButtons } from "./user-menu";
 import { MobileNav } from "./mobile-nav";
 import { CartButton } from "@/components/cart/cart-button";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { SearchTrigger } from "@/components/search/search-trigger";
 
 export async function SiteHeader() {
   const session = await auth();
@@ -47,11 +47,7 @@ export async function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1">
-          <Button asChild variant="ghost" size="icon" aria-label="Search">
-            <Link href="/search">
-              <Search className="size-5" />
-            </Link>
-          </Button>
+          <SearchTrigger />
           <CartButton />
           <ThemeToggle />
           {session?.user ? <UserMenu user={session.user} /> : <AuthButtons />}

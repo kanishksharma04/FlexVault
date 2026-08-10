@@ -4,7 +4,6 @@ import { useRef } from "react";
 import Link from "next/link";
 import { motion, useMotionValue, useMotionTemplate, useSpring, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { SearchBar } from "@/components/search/search-bar";
 
 const HERO_LINE_1 = "DRIP.";
 const HERO_LINE_2 = "VERIFIED.";
@@ -82,15 +81,6 @@ export function Hero() {
           Sneakers, streetwear, diecast, watches, and accessories — every drop cleared through
           multi-layer authentication and delivered PAN-India in 2–3 days.
         </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="w-full max-w-xl"
-        >
-          <SearchBar overlay />
-        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 12 }}

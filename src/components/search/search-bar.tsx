@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,17 +10,18 @@ import { Input } from "@/components/ui/input";
 
 type Suggestion = { slug: string; name: string; brand: string; image: string };
 
-export function SearchBar({ autoFocus = false, overlay = false }: { autoFocus?: boolean; overlay?: boolean }) {
+export function SearchBar({
+  autoFocus = false,
+  onNavigate,
+}: {
+  autoFocus?: boolean;
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
   const [term, setTerm] = useState("");
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(term), 250);
@@ -49,6 +49,7 @@ export function SearchBar({ autoFocus = false, overlay = false }: { autoFocus?: 
     e.preventDefault();
     if (!term.trim()) return;
     setOpen(false);
+    onNavigate?.();
     router.push(`/search?q=${encodeURIComponent(term.trim())}`);
   }
 
@@ -56,16 +57,7 @@ export function SearchBar({ autoFocus = false, overlay = false }: { autoFocus?: 
   const showResults = open && debounced.trim().length >= 2 && suggestions.length > 0;
 
   return (
-    <div ref={containerRef} className={overlay ? "relative z-50 w-full" : "relative w-full"}>
-      {overlay && mounted && open &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-40 bg-vault/70 backdrop-blur-sm"
-            onClick={() => setOpen(false)}
-          />,
-          document.body,
-        )}
-
+    <div ref={containerRef} className="relative w-full">
       <form onSubmit={onSubmit} className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -88,7 +80,10 @@ export function SearchBar({ autoFocus = false, overlay = false }: { autoFocus?: 
             <Link
               key={s.slug}
               href={`/product/${s.slug}`}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
               className="flex items-center gap-3 rounded-md px-3 py-2 transition hover:bg-vault-3"
             >
               <div className="relative size-10 shrink-0 overflow-hidden rounded-sm bg-vault-3">
