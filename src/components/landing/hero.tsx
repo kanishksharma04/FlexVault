@@ -4,6 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { motion, useMotionValue, useMotionTemplate, useSpring, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { SearchBar } from "@/components/search/search-bar";
 
 const HERO_LINE_1 = "DRIP.";
 const HERO_LINE_2 = "VERIFIED.";
@@ -47,11 +48,11 @@ export function Hero() {
   }
 
   return (
-    <section ref={ref} onMouseMove={onMouseMove} className="relative overflow-hidden border-b border-border">
-      <div className="halftone pointer-events-none absolute inset-0 text-vault-3 opacity-40" />
-      {!reducedMotion && (
-        <motion.div className="pointer-events-none absolute inset-0" style={{ background: spotlight }} />
-      )}
+    <section ref={ref} onMouseMove={onMouseMove} className="relative border-b border-border">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="halftone absolute inset-0 text-vault-3 opacity-40" />
+        {!reducedMotion && <motion.div className="absolute inset-0" style={{ background: spotlight }} />}
+      </div>
 
       <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-8 px-4 py-20 text-center sm:px-6 sm:py-28">
         <motion.span
@@ -81,6 +82,15 @@ export function Hero() {
           Sneakers, streetwear, diecast, watches, and accessories — every drop cleared through
           multi-layer authentication and delivered PAN-India in 2–3 days.
         </motion.p>
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7 }}
+          className="w-full max-w-xl"
+        >
+          <SearchBar overlay />
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 12 }}
