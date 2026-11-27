@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
@@ -17,8 +17,8 @@ export type CheckoutState = {
 class ListingUnavailableError extends Error {}
 
 export async function submitOrder(_prev: CheckoutState, formData: FormData): Promise<CheckoutState> {
-  const session = await auth();
-  if (!session?.user) return { error: "You must be logged in to check out." };
+  const user = await getCurrentUser();
+  if (!user) return { error: "You must be logged in to check out." };
 
   const limitError = await rateLimitAction("checkout", 5, "1 m");
   if (limitError) return { error: limitError };
@@ -57,7 +57,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
 
   const orderIds = await db.$transaction(async (tx) => {
     const address = await tx.address.create({
-      data: { userId: session.user.id, fullName, line1, line2: line2 || null, city, state, pincode, phone },
+      data: { userId: user.id, fullName, line1, line2: line2 || null, city, state, pincode, phone },
     });
 
     const ids: string[] = [];
@@ -81,7 +81,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
 
       const order = await tx.order.create({
         data: {
-          buyerId: session.user.id,
+          buyerId: user.id,
           listingId: listing.id,
           price: listing.price,
           commissionRate,
@@ -108,16 +108,16 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
     return { error: "One or more items in your cart were just purchased by someone else." };
   }
 
-  if (session.user.email) {
+  if (user.email) {
     const total = listings.reduce((sum, listing) => {
       const insuranceOpted = listing.price >= INSURANCE_THRESHOLD_INR && insuranceListingIds.has(listing.id);
       return sum + listing.price + (insuranceOpted ? Math.round(listing.price * INSURANCE_RATE) : 0);
     }, 0);
 
     sendEmail({
-      to: session.user.email,
+      to: user.email,
       ...orderConfirmationEmail({
-        buyerName: session.user.name || "there",
+        buyerName: user.name || "there",
         items: listings.map((listing) => ({ productName: listing.product.name, price: listing.price })),
         total,
       }),

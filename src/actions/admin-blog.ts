@@ -9,8 +9,8 @@ import { mockProductImages } from "@/lib/mock-image";
 export type BlogFormState = { error?: string; success?: boolean };
 
 export async function createBlogPost(_prev: BlogFormState, formData: FormData): Promise<BlogFormState> {
-  const session = await assertAdmin();
-  if (!session) return { error: "Not authorized." };
+  const admin = await assertAdmin();
+  if (!admin) return { error: "Not authorized." };
 
   const title = String(formData.get("title") ?? "").trim();
   const excerpt = String(formData.get("excerpt") ?? "").trim();
@@ -26,7 +26,7 @@ export async function createBlogPost(_prev: BlogFormState, formData: FormData): 
       excerpt,
       content,
       coverImage: mockProductImages(title, title, 1)[0],
-      authorId: session.user.id,
+      authorId: admin.id,
       publishedAt: publish ? new Date() : null,
     },
   });

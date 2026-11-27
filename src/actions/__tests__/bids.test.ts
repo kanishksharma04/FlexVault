@@ -12,6 +12,7 @@ const mockAuth = auth as unknown as Mock;
 
 const { mockDb } = vi.hoisted(() => ({
   mockDb: {
+    user: { findUnique: vi.fn() },
     listing: { findUnique: vi.fn() },
     bid: { updateMany: vi.fn(), create: vi.fn() },
     $transaction: vi.fn(),
@@ -60,6 +61,13 @@ function mockActiveAuction(overrides: {
   });
 }
 
+// getCurrentUser() loads the signed-in user from the database, so "signing
+// in" means a session *and* a matching, active user row.
+function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
+  mockAuth.mockResolvedValue(s);
+  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(rateLimitAction).mockResolvedValue(null);
@@ -71,13 +79,13 @@ beforeEach(() => {
 
 describe("placeBid", () => {
   it("requires login", async () => {
-    mockAuth.mockResolvedValue(null);
+    signInAs(null);
     const result = await placeBid({}, formData({ listingId: "l1", amount: "100" }));
     expect(result.error).toMatch(/log in/i);
   });
 
   it("is rate limited per IP before touching the database", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     vi.mocked(rateLimitAction).mockResolvedValue("Too many attempts. Please slow down and try again shortly.");
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "100" }));
@@ -87,13 +95,13 @@ describe("placeBid", () => {
   });
 
   it("rejects a non-positive or non-numeric amount", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     const result = await placeBid({}, formData({ listingId: "l1", amount: "0" }));
     expect(result.error).toMatch(/valid bid amount/i);
   });
 
   it("rejects bidding on a listing that isn't an active auction", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockDb.listing.findUnique.mockResolvedValue({
       listingType: "FIXED",
       status: "ACTIVE",
@@ -107,7 +115,7 @@ describe("placeBid", () => {
   });
 
   it("rejects bidding after the auction has ended", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({ price: 1000, auctionEndsAt: new Date(Date.now() - 1000) });
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "900" }));
@@ -115,7 +123,7 @@ describe("placeBid", () => {
   });
 
   it("rejects a bid at or below the current top bid", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({ price: 1000, topBid: 1000 });
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "1000" }));
@@ -123,7 +131,7 @@ describe("placeBid", () => {
   });
 
   it("falls back to 80% of listing price as the floor when there are no bids yet", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({ price: 1000 }); // no bids -> floor is 800
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "800" }));
@@ -131,7 +139,7 @@ describe("placeBid", () => {
   });
 
   it("places a winning bid and outbids the previous top bid inside a serializable transaction", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({ price: 1000, topBid: 1000 });
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
     mockDb.bid.create.mockResolvedValue({ id: "bid1" });
@@ -156,7 +164,7 @@ describe("placeBid", () => {
   });
 
   it("doesn't email an outbid notice when the previous top bidder has no email on file", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({ price: 1000, topBid: 1000, previousBidder: { id: "previous-bidder", name: "Priya", email: null } });
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
     mockDb.bid.create.mockResolvedValue({ id: "bid1" });
@@ -167,7 +175,7 @@ describe("placeBid", () => {
   });
 
   it("doesn't email an outbid notice when the bidder is raising their own top bid", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockActiveAuction({
       price: 1000,
       topBid: 1000,
@@ -182,7 +190,7 @@ describe("placeBid", () => {
   });
 
   it("surfaces a friendly error when two racing bids conflict at the database level", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockDb.$transaction.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError("Transaction failed due to a write conflict", {
         code: "P2034",

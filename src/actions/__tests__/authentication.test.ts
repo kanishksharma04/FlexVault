@@ -7,6 +7,7 @@ const mockAuth = auth as unknown as Mock;
 
 const { mockDb } = vi.hoisted(() => ({
   mockDb: {
+    user: { findUnique: vi.fn() },
     authenticationRecord: { findUnique: vi.fn(), update: vi.fn() },
     listing: { update: vi.fn() },
   },
@@ -32,26 +33,33 @@ function mockPendingRecord(overrides: { sellerEmail: string | null; sellerName: 
   });
 }
 
+// getCurrentUser() loads the signed-in user from the database, so "signing
+// in" means a session *and* a matching, active user row.
+function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
+  mockAuth.mockResolvedValue(s);
+  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe("reviewAuthentication", () => {
   it("blocks buyers from reviewing listings", async () => {
-    mockAuth.mockResolvedValue(buyer);
+    signInAs(buyer);
     const result = await reviewAuthentication("rec1", "APPROVED", "");
     expect(result.error).toMatch(/not authorized/i);
     expect(mockDb.authenticationRecord.findUnique).not.toHaveBeenCalled();
   });
 
   it("requires a reason to reject", async () => {
-    mockAuth.mockResolvedValue(admin);
+    signInAs(admin);
     const result = await reviewAuthentication("rec1", "REJECTED", "   ");
     expect(result.error).toMatch(/reason is required/i);
   });
 
   it("refuses to re-review a record that's already been decided", async () => {
-    mockAuth.mockResolvedValue(admin);
+    signInAs(admin);
     mockDb.authenticationRecord.findUnique.mockResolvedValue({ id: "rec1", status: "APPROVED" });
 
     const result = await reviewAuthentication("rec1", "APPROVED", "");
@@ -61,7 +69,7 @@ describe("reviewAuthentication", () => {
   });
 
   it("approves a listing and emails the seller", async () => {
-    mockAuth.mockResolvedValue(admin);
+    signInAs(admin);
     mockPendingRecord({ sellerEmail: "seller@flexvault.in", sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
 
     const result = await reviewAuthentication("rec1", "APPROVED", "Looks authentic.");
@@ -74,7 +82,7 @@ describe("reviewAuthentication", () => {
   });
 
   it("rejects a listing and emails the seller with the reason", async () => {
-    mockAuth.mockResolvedValue(admin);
+    signInAs(admin);
     mockPendingRecord({ sellerEmail: "seller@flexvault.in", sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
 
     const result = await reviewAuthentication("rec1", "REJECTED", "Stitching doesn't match reference pairs.");
@@ -87,7 +95,7 @@ describe("reviewAuthentication", () => {
   });
 
   it("skips the email when the seller has no email on file", async () => {
-    mockAuth.mockResolvedValue(admin);
+    signInAs(admin);
     mockPendingRecord({ sellerEmail: null, sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
 
     await reviewAuthentication("rec1", "APPROVED", "");

@@ -13,6 +13,27 @@ const googleConfigured = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(db),
+  callbacks: {
+    ...authConfig.callbacks,
+    // Node-only (the edge proxy uses authConfig's callback as-is): on every
+    // session read after sign-in, refresh the role/tier/Pro flags from the
+    // database, and end the session if the account was archived or deleted.
+    jwt: async (params) => {
+      const token = await authConfig.callbacks.jwt(params);
+      if (params.user || typeof token.id !== "string") return token;
+
+      const user = await db.user.findUnique({
+        where: { id: token.id },
+        select: { role: true, sellerTier: true, isProMember: true, archivedAt: true },
+      });
+      if (!user || user.archivedAt) return null;
+
+      token.role = user.role;
+      token.sellerTier = user.sellerTier;
+      token.isProMember = user.isProMember;
+      return token;
+    },
+  },
   providers: [
     ...(googleConfigured
       ? [

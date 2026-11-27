@@ -6,15 +6,15 @@ import { assertAdmin } from "@/lib/auth-guards";
 import { Role, SellerTier } from "@prisma/client";
 
 export async function updateUser(id: string, data: { role?: Role; sellerTier?: SellerTier; isProMember?: boolean }) {
-  const session = await assertAdmin();
-  if (!session) return { error: "Not authorized." };
+  const admin = await assertAdmin();
+  if (!admin) return { error: "Not authorized." };
   if (data.role && !(Object.values(Role) as string[]).includes(data.role)) {
     return { error: "Invalid role." };
   }
   if (data.sellerTier && !(Object.values(SellerTier) as string[]).includes(data.sellerTier)) {
     return { error: "Invalid seller tier." };
   }
-  if (session.user.id === id && data.role && data.role !== "ADMIN") {
+  if (admin.id === id && data.role && data.role !== "ADMIN") {
     return { error: "You cannot remove your own admin role." };
   }
   // Whitelist fields explicitly instead of forwarding `data` as-is — Prisma
@@ -33,9 +33,9 @@ export async function updateUser(id: string, data: { role?: Role; sellerTier?: S
 }
 
 export async function archiveUser(id: string) {
-  const session = await assertAdmin();
-  if (!session) return { error: "Not authorized." };
-  if (session.user.id === id) return { error: "You cannot archive your own account." };
+  const admin = await assertAdmin();
+  if (!admin) return { error: "Not authorized." };
+  if (admin.id === id) return { error: "You cannot archive your own account." };
   await db.user.update({ where: { id }, data: { archivedAt: new Date() } });
   revalidatePath("/dashboard/admin/users");
   return { success: true };

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { generateCertificateHash } from "@/lib/business/certificate";
 import { sendEmail } from "@/lib/email";
@@ -12,10 +12,8 @@ export async function reviewAuthentication(
   decision: "APPROVED" | "REJECTED",
   notes: string
 ) {
-  const session = await auth();
-  if (!session?.user || (session.user.role !== "ADMIN" && session.user.role !== "AUTHENTICATOR")) {
-    return { error: "Not authorized." };
-  }
+  const reviewer = await requireRole("ADMIN", "AUTHENTICATOR");
+  if (!reviewer) return { error: "Not authorized." };
   if (decision === "REJECTED" && !notes.trim()) {
     return { error: "A reason is required to reject a listing." };
   }
@@ -31,7 +29,7 @@ export async function reviewAuthentication(
     data: {
       status: decision,
       notes,
-      authenticatorId: session.user.id,
+      authenticatorId: reviewer.id,
       reviewedAt: new Date(),
       certificateHash: decision === "APPROVED" ? generateCertificateHash(record.listingId) : null,
     },

@@ -10,6 +10,7 @@ const mockAuth = auth as unknown as Mock;
 
 const { mockDb } = vi.hoisted(() => ({
   mockDb: {
+    user: { findUnique: vi.fn() },
     listing: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
@@ -66,6 +67,13 @@ function mockListing(overrides: { price: number; sellerTier: string; isProMember
   mockDb.listing.updateMany.mockResolvedValue({ count: 1 });
 }
 
+// getCurrentUser() loads the signed-in user from the database, so "signing
+// in" means a session *and* a matching, active user row.
+function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
+  mockAuth.mockResolvedValue(s);
+  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockDb.$transaction.mockImplementation(async (arg: unknown) => {
@@ -76,32 +84,32 @@ beforeEach(() => {
 
 describe("submitOrder", () => {
   it("requires login", async () => {
-    mockAuth.mockResolvedValue(null);
+    signInAs(null);
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
     expect(result.error).toMatch(/logged in/i);
   });
 
   it("rejects an empty cart", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     const result = await submitOrder({}, formData({ ...SHIPPING_FIELDS }));
     expect(result.error).toMatch(/cart is empty/i);
   });
 
   it("requires all shipping fields", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     const result = await submitOrder({}, formData({ listingId: "l1", fullName: "Aditya" }));
     expect(result.error).toMatch(/shipping fields/i);
   });
 
   it("rejects when a listing is no longer active", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockDb.listing.findMany.mockResolvedValue([]); // requested 1, got 0 back
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
     expect(result.error).toMatch(/no longer available/i);
   });
 
   it("applies the seller's tier commission with no pro discount", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
 
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
@@ -113,7 +121,7 @@ describe("submitOrder", () => {
   });
 
   it("discounts commission for pro members, clamped to a 2% floor", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockListing({ price: 5000, sellerTier: "PLATINUM", isProMember: true });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
@@ -125,7 +133,7 @@ describe("submitOrder", () => {
   });
 
   it("charges insurance above the price threshold when opted in", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockListing({ price: 20000, sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", insuranceListingId: "l1", ...SHIPPING_FIELDS }));
@@ -138,7 +146,7 @@ describe("submitOrder", () => {
   });
 
   it("skips insurance below the price threshold even if opted in", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", insuranceListingId: "l1", ...SHIPPING_FIELDS }));
@@ -149,7 +157,7 @@ describe("submitOrder", () => {
   });
 
   it("returns a friendly error and skips order creation when a listing is claimed mid-checkout", async () => {
-    mockAuth.mockResolvedValue(session);
+    signInAs(session);
     mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
     mockDb.listing.updateMany.mockResolvedValue({ count: 0 }); // someone else bought it first
 
@@ -160,7 +168,7 @@ describe("submitOrder", () => {
   });
 
   it("emails an order confirmation to the buyer when the order succeeds", async () => {
-    mockAuth.mockResolvedValue({ user: { ...session.user, name: "Aditya", email: "buyer@flexvault.in" } });
+    signInAs({ user: { ...session.user, name: "Aditya", email: "buyer@flexvault.in" } });
     mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
@@ -171,7 +179,7 @@ describe("submitOrder", () => {
   });
 
   it("skips the email when the buyer has no email on file", async () => {
-    mockAuth.mockResolvedValue(session); // session.user.email === ""
+    signInAs(session); // session.user.email === ""
     mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));

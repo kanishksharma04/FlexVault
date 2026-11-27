@@ -7,7 +7,10 @@ import type { NextAuthConfig } from "next-auth";
  * config in `auth.ts` (which drags in Prisma Client + bcryptjs).
  */
 export const authConfig = {
-  session: { strategy: "jwt" },
+  // Shared with the edge proxy on purpose: every session read re-signs the
+  // cookie with this maxAge, so it must match on both sides or the proxy
+  // would keep extending sessions to the 30-day default.
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
   pages: { signIn: "/login" },
   providers: [],
   callbacks: {

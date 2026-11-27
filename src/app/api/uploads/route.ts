@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-guards";
 import { uploadAdapter } from "@/lib/uploads";
 import { rateLimit } from "@/lib/rate-limit";
 import { sniffImageMimeType } from "@/lib/file-signature";
@@ -8,8 +8,8 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_SIZE = 8 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const limited = await rateLimit(req, "uploads", 20, "1 m");
   if (limited) return limited;

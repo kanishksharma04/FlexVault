@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { Condition, ListingType } from "@prisma/client";
 
@@ -12,10 +12,8 @@ export type CreateListingState = {
 };
 
 export async function createListing(_prev: CreateListingState, formData: FormData): Promise<CreateListingState> {
-  const session = await auth();
-  if (!session?.user || (session.user.role !== "SELLER" && session.user.role !== "ADMIN")) {
-    return { error: "You must be logged in as a seller to list an item." };
-  }
+  const seller = await requireRole("SELLER", "ADMIN");
+  if (!seller) return { error: "You must be logged in as a seller to list an item." };
 
   const productId = String(formData.get("productId") ?? "");
   const price = Number(formData.get("price"));
@@ -45,7 +43,7 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
 
   const listing = await db.listing.create({
     data: {
-      sellerId: session.user.id,
+      sellerId: seller.id,
       productId,
       price,
       quantity: Number.isFinite(quantity) && quantity > 0 && quantity <= 999 ? quantity : 1,

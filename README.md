@@ -287,18 +287,23 @@ building anything. CI runs this separately from the build step.
   saved anywhere). The public sign-up form can only create `BUYER` or `SELLER` accounts — you can't
   create an admin or authenticator account this way.
 - **Signing in**: either email + password, or Google, if it's configured. Sessions are stored as
-  signed JWTs (a token that proves who you are without the server needing to look you up on every
-  request) and carry your role, seller tier, and Pro membership status, so most permission checks
-  don't need a database lookup at all.
+  signed JWTs (a token that proves who you are) and last 7 days. The token also carries a copy of
+  your role, seller tier, and Pro membership status, which `src/proxy.ts` uses for its quick
+  redirects. On the server side, that copy is refreshed from the database on every request, and the
+  session ends as soon as an account is archived, so a demoted admin or archived user doesn't keep
+  access until their token expires.
 - **Why the login config is split in two**: `src/lib/auth.config.ts` holds only the lightweight
   parts of the login setup, so `src/proxy.ts` — which runs on Next.js's fast "Edge" runtime — can
   check who's logged in without pulling in the database library or the password-hashing library
   (neither of which work in that lightweight runtime). The full setup, including the database
   connection, lives in `src/lib/auth.ts` and is only ever used from the server side.
 - **Where the real security check happens**: the redirect in `src/proxy.ts` is just for a smooth
-  user experience. The actual permission check happens inside every Server Action, most of which
-  call a shared `assertAdmin()` helper (`src/lib/auth-guards.ts`) or directly check that the
-  logged-in user owns the thing they're trying to change.
+  user experience. The actual permission check happens inside every Server Action (and the upload
+  API route), using the shared helpers in `src/lib/auth-guards.ts`: `getCurrentUser()` loads the
+  logged-in user from the database and treats archived accounts as logged out, `requireRole(...)`
+  checks their role as the database has it right now, and `assertAdmin()` is
+  `requireRole("ADMIN")`. Actions that edit something a user owns then also check that ownership
+  against the database.
 
 ## API Routes
 
@@ -498,8 +503,9 @@ you'd still like to contribute:
    all three, plus a production build, on every pull request. If you touched checkout or bidding,
    also run `npm run test:e2e` locally — CI runs it too, in its own job against a throwaway Postgres.
 3. Follow the existing pattern in Server Actions: validate the input, re-check the user's
-   permission/ownership against the database, and explicitly list which fields are allowed to
-   change (rather than saving whatever the browser sent as-is).
+   permission/ownership against the database (start from `getCurrentUser()` or `requireRole()` in
+   `src/lib/auth-guards.ts`, never the role in the session token), and explicitly list which fields
+   are allowed to change (rather than saving whatever the browser sent as-is).
 4. Open a pull request explaining what changed and why.
 
 ## License

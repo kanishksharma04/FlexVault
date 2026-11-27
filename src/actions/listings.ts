@@ -1,17 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 
 async function assertOwnsListing(listingId: string) {
-  const session = await auth();
-  if (!session?.user) return { session: null, listing: null };
+  const user = await getCurrentUser();
+  if (!user) return { user: null, listing: null };
   const listing = await db.listing.findUnique({ where: { id: listingId } });
-  if (!listing || (listing.sellerId !== session.user.id && session.user.role !== "ADMIN")) {
-    return { session, listing: null };
+  if (!listing || (listing.sellerId !== user.id && user.role !== "ADMIN")) {
+    return { user, listing: null };
   }
-  return { session, listing };
+  return { user, listing };
 }
 
 export async function updateListing(listingId: string, data: { price?: number; quantity?: number }) {

@@ -1,8 +1,55 @@
+import type { Role, SellerTier } from "@prisma/client";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
 
-/** Resolves the current session, or `null` if the user isn't an authenticated admin. */
-export async function assertAdmin() {
+export type CurrentUser = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: Role;
+  sellerTier: SellerTier;
+  isProMember: boolean;
+  archivedAt: Date | null;
+};
+
+/**
+ * The signed-in user as the database has them right now, or `null` if
+ * there's no session, the account no longer exists, or it's been archived.
+ *
+ * The session JWT only says who the caller is. Role, tier and archived
+ * status are always read fresh from the database here, so a demoted admin
+ * or archived user loses access immediately instead of when their token
+ * expires.
+ */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") return null;
-  return session;
+  const id = session?.user?.id;
+  if (!id) return null;
+
+  const user = await db.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      sellerTier: true,
+      isProMember: true,
+      archivedAt: true,
+    },
+  });
+  if (!user || user.archivedAt) return null;
+  return user;
+}
+
+/** The current user if their database role is one of `roles`, otherwise `null`. */
+export async function requireRole(...roles: Role[]): Promise<CurrentUser | null> {
+  const user = await getCurrentUser();
+  if (!user || !roles.includes(user.role)) return null;
+  return user;
+}
+
+/** The current user if they're an active admin in the database, otherwise `null`. */
+export async function assertAdmin(): Promise<CurrentUser | null> {
+  return requireRole("ADMIN");
 }

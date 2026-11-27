@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { auth } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
@@ -16,8 +16,8 @@ export type PlaceBidState = {
 type OutbidNotice = { email: string; name: string } | null;
 
 export async function placeBid(_prev: PlaceBidState, formData: FormData): Promise<PlaceBidState> {
-  const session = await auth();
-  if (!session?.user) return { error: "Log in to place a bid." };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Log in to place a bid." };
 
   const limitError = await rateLimitAction("place-bid", 10, "10 s");
   if (limitError) return { error: limitError };
@@ -57,7 +57,7 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
         if (!listing || listing.listingType !== "AUCTION" || listing.status !== "ACTIVE") {
           return { success: false, error: "This auction is no longer active." };
         }
-        if (listing.sellerId === session.user.id) {
+        if (listing.sellerId === user.id) {
           return { success: false, error: "You cannot bid on your own listing." };
         }
         if (listing.auctionEndsAt && listing.auctionEndsAt < new Date()) {
@@ -75,13 +75,13 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
           data: { status: "OUTBID" },
         });
         await tx.bid.create({
-          data: { listingId, bidderId: session.user.id, amount, status: "ACTIVE" },
+          data: { listingId, bidderId: user.id, amount, status: "ACTIVE" },
         });
 
         // The previous top bidder (if any, and if it isn't this same bidder
         // raising their own bid) gets notified they've been outbid.
         const outbidNotice: OutbidNotice =
-          previousTop && previousTop.bidderId !== session.user.id && previousTop.bidder.email
+          previousTop && previousTop.bidderId !== user.id && previousTop.bidder.email
             ? { email: previousTop.bidder.email, name: previousTop.bidder.name || "there" }
             : null;
 
