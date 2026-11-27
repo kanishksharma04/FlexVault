@@ -19,7 +19,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "dot" : "html",
+  // CI also writes the HTML report so the workflow's "Upload Playwright
+  // report" step has something to upload when a test fails.
+  reporter: process.env.CI ? [["dot"], ["html", { open: "never" }]] : "html",
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL,

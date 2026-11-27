@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,12 +8,22 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "./search-bar";
 
+// Nothing to subscribe to: the value only differs between the server render
+// (no document, so no portal) and the client.
+const noopSubscribe = () => () => {};
+
+function useIsClient() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function SearchTrigger() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  const isClient = useIsClient();
 
   useEffect(() => {
     if (!open) return;
@@ -40,7 +50,7 @@ export function SearchTrigger() {
         <Search className="size-5" />
       </Button>
 
-      {mounted && open &&
+      {isClient && open &&
         createPortal(
           <div
             className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-vault/70 px-4 pt-[16vh] backdrop-blur-sm"
