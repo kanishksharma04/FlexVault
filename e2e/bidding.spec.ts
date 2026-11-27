@@ -48,16 +48,23 @@ test.describe.serial("Bidding", () => {
       await openBidForm(pageA);
       await openBidForm(pageB);
 
+      // Both bid the same amount, so exactly one can win however the two
+      // requests interleave: if they overlap, Postgres aborts one with a
+      // serialization failure; if one commits first, the other is no longer
+      // higher than the top bid. (Different amounts would let a lower bid
+      // commit first and a higher one legitimately beat it — both "winning".)
       const topBid = await readTopBid(pageA);
-      await pageA.getByPlaceholder(/^> ₹/).fill(String(topBid + 300));
-      await pageB.getByPlaceholder(/^> ₹/).fill(String(topBid + 700));
+      const amount = String(topBid + 500);
+      await pageA.getByPlaceholder(/^> ₹/).fill(amount);
+      await pageB.getByPlaceholder(/^> ₹/).fill(amount);
 
       await Promise.all([
         pageA.getByRole("button", { name: "Confirm Bid" }).click(),
         pageB.getByRole("button", { name: "Confirm Bid" }).click(),
       ]);
 
-      const outcome = /Bid placed!|Someone else bid at the same moment/;
+      const lost = /Someone else bid at the same moment|Bid must be higher than/;
+      const outcome = new RegExp(`Bid placed!|${lost.source}`);
       await expect(pageA.getByText(outcome)).toBeVisible();
       await expect(pageB.getByText(outcome)).toBeVisible();
 
@@ -66,7 +73,7 @@ test.describe.serial("Bidding", () => {
       expect(aWon).not.toBe(bWon);
 
       const loserPage = aWon ? pageB : pageA;
-      await expect(loserPage.getByText("Someone else bid at the same moment — please try again.")).toBeVisible();
+      await expect(loserPage.getByText(lost)).toBeVisible();
     } finally {
       await contextA.close();
       await contextB.close();

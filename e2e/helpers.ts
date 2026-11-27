@@ -2,6 +2,13 @@ import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 export async function loginAs(page: Page, email: string, password: string, redirectTo = "/") {
+  // Get the Auth.js CSRF cookie into this browser context before the page
+  // loads. Otherwise each of the page's first /api/auth/session calls issues
+  // its own CSRF cookie, and on a slow (cold `next dev`) server one can land
+  // after signIn() has read its token, so an instant submit fails with
+  // MissingCSRF. (A browser navigation, not page.request, so it uses the
+  // browser's own connection rather than a pooled API-client socket.)
+  await page.goto("/api/auth/csrf");
   await page.goto(`/login?callbackUrl=${encodeURIComponent(redirectTo)}`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);

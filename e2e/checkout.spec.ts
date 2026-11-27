@@ -62,7 +62,8 @@ test.describe.serial("Checkout", () => {
     // actually written — confirm it landed correctly in the buyer's history.
     await page.getByRole("link", { name: "Track Orders" }).click();
     await expect(page).toHaveURL(/\/dashboard\/buyer\/orders$/);
-    await expect(page.getByText(CHECKOUT_FIXTURE.productName)).toBeVisible();
+    // exact: the "… added to your vault cart." toast can still be on screen.
+    await expect(page.getByText(CHECKOUT_FIXTURE.productName, { exact: true })).toBeVisible();
     await expect(page.getByText(`₹${CHECKOUT_FIXTURE.price.toLocaleString("en-IN")}`)).toBeVisible();
   });
 });
