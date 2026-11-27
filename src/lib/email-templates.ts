@@ -18,8 +18,28 @@ function layout(preheader: string, body: string): string {
 </div>`;
 }
 
+/**
+ * Escape text for HTML element content and quoted attribute values. Names,
+ * product names and reviewer notes are user-supplied, and some of these
+ * emails go to *other* users (e.g. outbid notices), so nothing dynamic may
+ * reach the markup unescaped.
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Subjects are plain text: collapse line breaks so nothing can spill into extra header lines. */
+function subjectLine(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim();
+}
+
 function money(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN")}`;
+  return escapeHtml(`₹${amount.toLocaleString("en-IN")}`);
 }
 
 export function orderConfirmationEmail(params: {
@@ -30,15 +50,17 @@ export function orderConfirmationEmail(params: {
   const rows = params.items
     .map(
       (item) =>
-        `<tr><td style="padding:6px 0;font-size:13px">${item.productName}</td><td style="padding:6px 0;text-align:right;font-size:13px">${money(item.price)}</td></tr>`
+        `<tr><td style="padding:6px 0;font-size:13px">${escapeHtml(item.productName)}</td><td style="padding:6px 0;text-align:right;font-size:13px">${money(item.price)}</td></tr>`
     )
     .join("");
 
   return {
-    subject: `Order locked in — ${params.items.length} item${params.items.length === 1 ? "" : "s"} sent to the vault`,
+    subject: subjectLine(
+      `Order locked in — ${params.items.length} item${params.items.length === 1 ? "" : "s"} sent to the vault`
+    ),
     html: layout(
       "This is a simulated order confirmation from the Flex Vault demo — no real payment was processed.",
-      `<p style="font-size:15px;margin:0 0 16px">Hey ${params.buyerName},</p>
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.buyerName)},</p>
        <p style="font-size:13px;color:${MUTED};margin:0 0 16px">Your order is placed and every item is headed to authentication before it ships.</p>
        <table style="width:100%;border-collapse:collapse;margin-bottom:12px">${rows}</table>
        <table style="width:100%;border-top:1px solid #e5e5e0;padding-top:8px">
@@ -54,15 +76,15 @@ export function outbidEmail(params: { bidderName: string; productName: string; n
   html: string;
 } {
   return {
-    subject: `You've been outbid on ${params.productName}`,
+    subject: subjectLine(`You've been outbid on ${params.productName}`),
     html: layout(
       "This is a simulated bidding notification from the Flex Vault demo.",
-      `<p style="font-size:15px;margin:0 0 16px">Hey ${params.bidderName},</p>
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.bidderName)},</p>
        <p style="font-size:13px;color:${MUTED};margin:0 0 16px">
-         Someone just placed a higher bid on <strong style="color:${INK}">${params.productName}</strong>.
+         Someone just placed a higher bid on <strong style="color:${INK}">${escapeHtml(params.productName)}</strong>.
          The new top bid is ${money(params.newTopBid)}.
        </p>
-       <p><a href="${SITE_URL}/product/${params.productSlug}" style="color:${INK};font-size:12px;text-decoration:underline">Place a new bid →</a></p>`
+       <p><a href="${SITE_URL}/product/${escapeHtml(encodeURIComponent(params.productSlug))}" style="color:${INK};font-size:12px;text-decoration:underline">Place a new bid →</a></p>`
     ),
   };
 }
@@ -75,18 +97,20 @@ export function authenticationDecisionEmail(params: {
 }): { subject: string; html: string } {
   const approved = params.decision === "APPROVED";
   return {
-    subject: approved
-      ? `${params.productName} passed authentication`
-      : `${params.productName} was rejected during authentication`,
+    subject: subjectLine(
+      approved
+        ? `${params.productName} passed authentication`
+        : `${params.productName} was rejected during authentication`
+    ),
     html: layout(
       "This is a simulated authentication decision from the Flex Vault demo.",
-      `<p style="font-size:15px;margin:0 0 16px">Hey ${params.sellerName},</p>
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.sellerName)},</p>
        <p style="font-size:13px;color:${MUTED};margin:0 0 12px">
-         Your listing for <strong style="color:${INK}">${params.productName}</strong> was
+         Your listing for <strong style="color:${INK}">${escapeHtml(params.productName)}</strong> was
          <strong style="color:${approved ? "#6b8f00" : "#c0392b"}">${approved ? "approved" : "rejected"}</strong>
          by our authentication team${approved ? " and is now live." : "."}
        </p>
-       ${params.notes ? `<p style="font-size:13px;color:${MUTED};border-left:2px solid ${approved ? ACCENT : "#c0392b"};padding-left:10px">${params.notes}</p>` : ""}
+       ${params.notes ? `<p style="font-size:13px;color:${MUTED};border-left:2px solid ${approved ? ACCENT : "#c0392b"};padding-left:10px">${escapeHtml(params.notes)}</p>` : ""}
        <p style="margin-top:16px"><a href="${SITE_URL}/dashboard/seller/listings" style="color:${INK};font-size:12px;text-decoration:underline">View your listings →</a></p>`
     ),
   };
