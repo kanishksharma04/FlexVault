@@ -18,34 +18,53 @@ export async function reviewAuthentication(
     return { error: "A reason is required to reject a listing." };
   }
 
-  const record = await db.authenticationRecord.findUnique({
-    where: { id: recordId },
-    include: { listing: { include: { seller: true, product: true } } },
-  });
-  if (!record || record.status !== "PENDING") return { error: "This item has already been reviewed." };
+  // The PENDING check and the decision are one conditional UPDATE inside a
+  // single transaction, so two reviewers acting at once can't both decide:
+  // the second UPDATE waits on the row lock, then matches no PENDING row.
+  const reviewed = await db.$transaction(async (tx) => {
+    const record = await tx.authenticationRecord.findUnique({
+      where: { id: recordId },
+      select: {
+        listingId: true,
+        listing: {
+          select: {
+            seller: { select: { email: true, name: true } },
+            product: { select: { name: true } },
+          },
+        },
+      },
+    });
+    if (!record) return null;
 
-  await db.authenticationRecord.update({
-    where: { id: recordId },
-    data: {
-      status: decision,
-      notes,
-      authenticatorId: reviewer.id,
-      reviewedAt: new Date(),
-      certificateHash: decision === "APPROVED" ? generateCertificateHash(record.listingId) : null,
-    },
+    const { count } = await tx.authenticationRecord.updateMany({
+      where: { id: recordId, status: "PENDING" },
+      data: {
+        status: decision,
+        notes,
+        authenticatorId: reviewer.id,
+        reviewedAt: new Date(),
+        certificateHash: decision === "APPROVED" ? generateCertificateHash(record.listingId) : null,
+      },
+    });
+    if (count === 0) return null;
+
+    await tx.listing.update({
+      where: { id: record.listingId },
+      data: { status: decision === "APPROVED" ? "ACTIVE" : "REJECTED" },
+    });
+    return record;
   });
 
-  await db.listing.update({
-    where: { id: record.listingId },
-    data: { status: decision === "APPROVED" ? "ACTIVE" : "REJECTED" },
-  });
+  if (!reviewed) return { error: "This item has already been reviewed." };
 
-  if (record.listing.seller.email) {
+  // Only after the transaction has committed, so a rolled-back review never
+  // emails the seller.
+  if (reviewed.listing.seller.email) {
     sendEmail({
-      to: record.listing.seller.email,
+      to: reviewed.listing.seller.email,
       ...authenticationDecisionEmail({
-        sellerName: record.listing.seller.name || "there",
-        productName: record.listing.product.name,
+        sellerName: reviewed.listing.seller.name || "there",
+        productName: reviewed.listing.product.name,
         decision,
         notes,
       }),

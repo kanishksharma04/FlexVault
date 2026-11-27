@@ -8,8 +8,9 @@ const mockAuth = auth as unknown as Mock;
 const { mockDb } = vi.hoisted(() => ({
   mockDb: {
     user: { findUnique: vi.fn() },
-    authenticationRecord: { findUnique: vi.fn(), update: vi.fn() },
+    authenticationRecord: { findUnique: vi.fn(), updateMany: vi.fn() },
     listing: { update: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -23,14 +24,13 @@ const buyer = { user: { id: "buyer1", role: "BUYER" as const, sellerTier: "BRONZ
 
 function mockPendingRecord(overrides: { sellerEmail: string | null; sellerName: string | null; productName: string }) {
   mockDb.authenticationRecord.findUnique.mockResolvedValue({
-    id: "rec1",
-    status: "PENDING",
     listingId: "listing1",
     listing: {
       seller: { email: overrides.sellerEmail, name: overrides.sellerName },
       product: { name: overrides.productName },
     },
   });
+  mockDb.authenticationRecord.updateMany.mockResolvedValue({ count: 1 });
 }
 
 // getCurrentUser() loads the signed-in user from the database, so "signing
@@ -42,6 +42,8 @@ function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Run the interactive transaction callback against the same mocks.
+  mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
 });
 
 describe("reviewAuthentication", () => {
@@ -58,14 +60,59 @@ describe("reviewAuthentication", () => {
     expect(result.error).toMatch(/reason is required/i);
   });
 
-  it("refuses to re-review a record that's already been decided", async () => {
-    signInAs(admin);
-    mockDb.authenticationRecord.findUnique.mockResolvedValue({ id: "rec1", status: "APPROVED" });
+  it("blocks an archived reviewer whose token still says ADMIN", async () => {
+    mockAuth.mockResolvedValue(admin);
+    mockDb.user.findUnique.mockResolvedValue({ ...admin.user, archivedAt: new Date() });
 
     const result = await reviewAuthentication("rec1", "APPROVED", "");
 
-    expect(result.error).toMatch(/already been reviewed/i);
-    expect(mockDb.authenticationRecord.update).not.toHaveBeenCalled();
+    expect(result.error).toMatch(/not authorized/i);
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("only decides a record that is still PENDING, in one transaction", async () => {
+    signInAs(admin);
+    mockPendingRecord({ sellerEmail: null, sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
+
+    await reviewAuthentication("rec1", "APPROVED", "");
+
+    expect(mockDb.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockDb.authenticationRecord.updateMany).toHaveBeenCalledWith({
+      where: { id: "rec1", status: "PENDING" },
+      data: expect.objectContaining({ status: "APPROVED", authenticatorId: "admin1" }),
+    });
+  });
+
+  it("refuses when the conditional update matches nothing (another reviewer got there first)", async () => {
+    signInAs(admin);
+    mockPendingRecord({ sellerEmail: "seller@flexvault.in", sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
+    mockDb.authenticationRecord.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await reviewAuthentication("rec1", "REJECTED", "Fake.");
+
+    expect(result.error).toBe("This item has already been reviewed.");
+    expect(mockDb.listing.update).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the record doesn't exist", async () => {
+    signInAs(admin);
+    mockDb.authenticationRecord.findUnique.mockResolvedValue(null);
+
+    const result = await reviewAuthentication("missing", "APPROVED", "");
+
+    expect(result.error).toBe("This item has already been reviewed.");
+    expect(mockDb.authenticationRecord.updateMany).not.toHaveBeenCalled();
+    expect(mockDb.listing.update).not.toHaveBeenCalled();
+  });
+
+  it("doesn't email the seller if the transaction fails", async () => {
+    signInAs(admin);
+    mockPendingRecord({ sellerEmail: "seller@flexvault.in", sellerName: "Rohan", productName: "Air Jordan 1 Retro" });
+    mockDb.listing.update.mockRejectedValueOnce(new Error("connection lost"));
+
+    await expect(reviewAuthentication("rec1", "APPROVED", "")).rejects.toThrow("connection lost");
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("approves a listing and emails the seller", async () => {
