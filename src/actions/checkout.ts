@@ -23,7 +23,8 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
   const limitError = await rateLimitAction("checkout", 5, "1 m");
   if (limitError) return { error: limitError };
 
-  const listingIds = formData.getAll("listingId").map(String);
+  // Deduped: a repeated id must not buy (or be charged for) the same item twice.
+  const listingIds = [...new Set(formData.getAll("listingId").map(String).filter(Boolean))];
   if (listingIds.length === 0) return { error: "Your cart is empty." };
 
   const insuranceListingIds = new Set(formData.getAll("insuranceListingId").map(String));
@@ -54,6 +55,18 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
   if (listings.length !== listingIds.length) {
     return { error: "One or more items in your cart are no longer available." };
   }
+  for (const listing of listings) {
+    // Auctions are won by bidding; a crafted request must not buy one outright.
+    if (listing.listingType !== "FIXED" && listing.listingType !== "PREORDER") {
+      return { error: "Auction items can only be won by bidding." };
+    }
+    if (listing.sellerId === user.id) {
+      return { error: "You can't buy your own listing." };
+    }
+    if (listing.seller.archivedAt || listing.product.archivedAt) {
+      return { error: "One or more items in your cart are no longer available." };
+    }
+  }
 
   const orderIds = await db.$transaction(async (tx) => {
     const address = await tx.address.create({
@@ -69,13 +82,23 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
       const insuranceOpted = isInsurable(listing.price) && insuranceListingIds.has(listing.id);
       const insuranceFee = insuranceOpted ? insuranceFeeFor(listing.price) : 0;
 
-      // Conditional update so two concurrent checkouts can't both claim the
-      // same listing — only the first to flip ACTIVE -> SOLD wins.
+      // Take one unit with a conditional update, so concurrent checkouts
+      // can't oversell: once stock hits 0 the WHERE matches nothing.
       const claimed = await tx.listing.updateMany({
-        where: { id: listing.id, status: "ACTIVE" },
-        data: { status: "SOLD" },
+        where: { id: listing.id, status: "ACTIVE", quantity: { gte: 1 } },
+        data: { quantity: { decrement: 1 } },
       });
       if (claimed.count === 0) throw new ListingUnavailableError();
+
+      // This transaction now holds the row lock, so the read is current.
+      // Only the last unit sells the listing out.
+      const { quantity } = await tx.listing.findUniqueOrThrow({
+        where: { id: listing.id },
+        select: { quantity: true },
+      });
+      if (quantity === 0) {
+        await tx.listing.update({ where: { id: listing.id }, data: { status: "SOLD" } });
+      }
 
       const order = await tx.order.create({
         data: {

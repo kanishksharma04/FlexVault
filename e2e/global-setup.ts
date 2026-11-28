@@ -78,12 +78,13 @@ async function main() {
   });
 
   if (existingCheckoutListing) {
-    // A previous run may have flipped this SOLD via a completed checkout —
-    // free up whatever order(s) claimed it so the listing is ACTIVE again.
+    // A previous run may have sold this listing's only unit via a completed
+    // checkout — free up whatever order(s) claimed it and restock it so the
+    // listing is ACTIVE with one unit again.
     await db.order.deleteMany({ where: { listingId: existingCheckoutListing.id } });
     await db.listing.update({
       where: { id: existingCheckoutListing.id },
-      data: { status: ListingStatus.ACTIVE, price: CHECKOUT_FIXTURE.price, sellerId: checkoutSeller.id },
+      data: { status: ListingStatus.ACTIVE, quantity: 1, price: CHECKOUT_FIXTURE.price, sellerId: checkoutSeller.id },
     });
   } else {
     await db.listing.create({
@@ -91,6 +92,7 @@ async function main() {
         productId: checkoutProduct.id,
         sellerId: checkoutSeller.id,
         price: CHECKOUT_FIXTURE.price,
+        quantity: 1,
         condition: Condition.NEW,
         listingType: ListingType.FIXED,
         status: ListingStatus.ACTIVE,

@@ -15,6 +15,8 @@ const { mockDb } = vi.hoisted(() => ({
     listing: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      update: vi.fn(),
     },
     address: {
       create: vi.fn(),
@@ -52,13 +54,28 @@ function formData(entries: Record<string, string | string[]>) {
   return fd;
 }
 
-function mockListing(overrides: { price: number; sellerTier: string; isProMember: boolean }) {
+function mockListing(overrides: {
+  price: number;
+  sellerTier: string;
+  isProMember: boolean;
+  listingType?: "FIXED" | "AUCTION" | "PREORDER";
+  sellerId?: string;
+  sellerArchived?: boolean;
+  productArchived?: boolean;
+  quantityAfterClaim?: number;
+}) {
   mockDb.listing.findMany.mockResolvedValue([
     {
       id: "l1",
       price: overrides.price,
-      seller: { sellerTier: overrides.sellerTier, isProMember: overrides.isProMember },
-      product: { name: "Air Jordan 1 Retro" },
+      listingType: overrides.listingType ?? "FIXED",
+      sellerId: overrides.sellerId ?? "seller1",
+      seller: {
+        sellerTier: overrides.sellerTier,
+        isProMember: overrides.isProMember,
+        archivedAt: overrides.sellerArchived ? new Date() : null,
+      },
+      product: { name: "Air Jordan 1 Retro", archivedAt: overrides.productArchived ? new Date() : null },
     },
   ]);
   mockDb.address.create.mockResolvedValue({ id: "addr1" });
@@ -66,7 +83,11 @@ function mockListing(overrides: { price: number; sellerTier: string; isProMember
     Promise.resolve({ id: "order1", ...data })
   );
   mockDb.listing.updateMany.mockResolvedValue({ count: 1 });
+  // Stock left after this checkout's decrement; 0 by default (single-unit listing).
+  mockDb.listing.findUniqueOrThrow.mockResolvedValue({ quantity: overrides.quantityAfterClaim ?? 0 });
 }
+
+const fixed = { price: toPaise(5000), sellerTier: "BRONZE", isProMember: false };
 
 // getCurrentUser() loads the signed-in user from the database, so "signing
 // in" means a session *and* a matching, active user row.
@@ -187,5 +208,109 @@ describe("submitOrder", () => {
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+  it("only buys each listing once when the same id is sent twice", async () => {
+    signInAs(session);
+    mockListing(fixed);
+
+    const result = await submitOrder({}, formData({ listingId: ["l1", "l1"], ...SHIPPING_FIELDS }));
+
+    expect(result.success).toBe(true);
+    expect(mockDb.listing.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["l1"] }, status: "ACTIVE" } })
+    );
+    expect(mockDb.order.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to sell an auction listing outright", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, listingType: "AUCTION" });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.error).toBe("Auction items can only be won by bidding.");
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("allows pre-order listings", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, listingType: "PREORDER" });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses to let a seller buy their own listing", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, sellerId: "buyer1" });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.error).toBe("You can't buy your own listing.");
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses listings from an archived seller", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, sellerArchived: true });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.error).toMatch(/no longer available/i);
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses listings for an archived product", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, productArchived: true });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.error).toMatch(/no longer available/i);
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses an archived buyer whose session is still valid", async () => {
+    mockAuth.mockResolvedValue(session);
+    mockDb.user.findUnique.mockResolvedValue({ ...session.user, archivedAt: new Date() });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.error).toMatch(/logged in/i);
+    expect(mockDb.listing.findMany).not.toHaveBeenCalled();
+  });
+
+  it("takes one unit with a conditional decrement", async () => {
+    signInAs(session);
+    mockListing(fixed);
+
+    await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(mockDb.listing.updateMany).toHaveBeenCalledWith({
+      where: { id: "l1", status: "ACTIVE", quantity: { gte: 1 } },
+      data: { quantity: { decrement: 1 } },
+    });
+  });
+
+  it("keeps a listing ACTIVE when stock goes from 2 to 1", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, quantityAfterClaim: 1 });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.success).toBe(true);
+    expect(mockDb.listing.update).not.toHaveBeenCalled();
+    expect(mockDb.order.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a listing SOLD when stock goes from 1 to 0", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, quantityAfterClaim: 0 });
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(result.success).toBe(true);
+    expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "l1" }, data: { status: "SOLD" } });
   });
 });
