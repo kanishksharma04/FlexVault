@@ -1,5 +1,6 @@
 import type { Role, SellerTier } from "@prisma/client";
 import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 
 export type CurrentUser = {
@@ -52,4 +53,16 @@ export async function requireRole(...roles: Role[]): Promise<CurrentUser | null>
 /** The current user if they're an active admin in the database, otherwise `null`. */
 export async function assertAdmin(): Promise<CurrentUser | null> {
   return requireRole("ADMIN");
+}
+
+/**
+ * For Server Component pages and layouts: the current user if their database
+ * role is one of `roles`. Otherwise redirects, to /login when signed out or
+ * archived and to / when the role isn't allowed. The proxy redirects earlier
+ * from the session token, but only this check is authoritative.
+ */
+export async function requirePageRole(...roles: Role[]): Promise<CurrentUser> {
+  const user = await requireRole(...roles);
+  if (user) return user;
+  redirect((await getCurrentUser()) ? "/" : "/login");
 }

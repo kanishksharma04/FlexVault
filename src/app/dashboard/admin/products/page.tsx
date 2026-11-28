@@ -5,12 +5,14 @@ import { AdminSearchBar } from "@/components/admin/admin-search-bar";
 import {
   Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationPrevious, PaginationNext,
 } from "@/components/ui/pagination";
+import { requirePageRole } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<{ q?: string; page?: string }> };
 
 export default async function AdminProductsPage({ searchParams }: Props) {
+  await requirePageRole("ADMIN");
   const sp = await searchParams;
   const page = sp.page ? Number(sp.page) : 1;
 

@@ -15,6 +15,10 @@ export const BUYER = { email: "buyer@flexvault.in", password: DEMO_PASSWORD };
 // own listing" rejection with a real logged-in session.
 export const AUCTION_SELLER = { email: "seller.bronze@flexvault.in", password: DEMO_PASSWORD };
 
+// Seeded staff accounts, used to check which admin pages each role can open.
+export const ADMIN = { email: "admin@flexvault.in", password: DEMO_PASSWORD };
+export const AUTHENTICATOR = { email: "authenticator@flexvault.in", password: DEMO_PASSWORD };
+
 export const CHECKOUT_FIXTURE = {
   productSku: "E2E-CHECKOUT-SKU-001",
   productSlug: "e2e-checkout-drip-runner",

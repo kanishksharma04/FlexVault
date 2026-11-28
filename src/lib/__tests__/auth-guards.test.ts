@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
-import { getCurrentUser, requireRole, assertAdmin } from "../auth-guards";
+import { redirect } from "next/navigation";
+import { getCurrentUser, requireRole, assertAdmin, requirePageRole } from "../auth-guards";
 
 const mockAuth = auth as unknown as Mock;
 
@@ -10,6 +11,12 @@ const { mockDb } = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
+// Like the real redirect(), stop execution by throwing.
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+}));
 
 // What the (possibly stale) JWT claims vs. what the database says now.
 function session(role: string) {
@@ -84,5 +91,35 @@ describe("requireRole / assertAdmin", () => {
     mockDb.user.findUnique.mockResolvedValue(dbUser({ role: "ADMIN" }));
 
     expect((await assertAdmin())?.role).toBe("ADMIN");
+  });
+});
+
+describe("requirePageRole", () => {
+  it("returns the user when their database role is allowed", async () => {
+    mockAuth.mockResolvedValue(session("AUTHENTICATOR"));
+    mockDb.user.findUnique.mockResolvedValue(dbUser({ role: "AUTHENTICATOR" }));
+    await expect(requirePageRole("ADMIN", "AUTHENTICATOR")).resolves.toMatchObject({ role: "AUTHENTICATOR" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("sends an authenticator away from an admin-only page", async () => {
+    mockAuth.mockResolvedValue(session("AUTHENTICATOR"));
+    mockDb.user.findUnique.mockResolvedValue(dbUser({ role: "AUTHENTICATOR" }));
+    await expect(requirePageRole("ADMIN")).rejects.toThrow("REDIRECT:/");
+  });
+
+  it("trusts the database over a stale ADMIN token", async () => {
+    mockAuth.mockResolvedValue(session("ADMIN"));
+    mockDb.user.findUnique.mockResolvedValue(dbUser({ role: "AUTHENTICATOR" }));
+    await expect(requirePageRole("ADMIN")).rejects.toThrow("REDIRECT:/");
+  });
+
+  it("sends signed-out and archived users to login", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(requirePageRole("ADMIN")).rejects.toThrow("REDIRECT:/login");
+
+    mockAuth.mockResolvedValue(session("ADMIN"));
+    mockDb.user.findUnique.mockResolvedValue(dbUser({ role: "ADMIN", archivedAt: new Date() }));
+    await expect(requirePageRole("ADMIN")).rejects.toThrow("REDIRECT:/login");
   });
 });

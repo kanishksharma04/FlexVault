@@ -1,12 +1,14 @@
 import { db } from "@/lib/db";
 import { AdminListingsTable } from "@/components/admin/admin-listings-table";
 import { AdminSearchBar } from "@/components/admin/admin-search-bar";
+import { requirePageRole } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<{ q?: string }> };
 
 export default async function AdminListingsPage({ searchParams }: Props) {
+  await requirePageRole("ADMIN");
   const { q } = await searchParams;
 
   const listings = await db.listing.findMany({

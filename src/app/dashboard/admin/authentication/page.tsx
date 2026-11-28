@@ -2,10 +2,12 @@ import { ShieldCheck } from "lucide-react";
 import { getAuthQueue } from "@/lib/queries/admin";
 import { EmptyState } from "@/components/vault/empty-state";
 import { AuthQueueCard } from "@/components/admin/auth-queue-card";
+import { requirePageRole } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
 export default async function AuthQueuePage() {
+  await requirePageRole("ADMIN", "AUTHENTICATOR");
   const queue = await getAuthQueue();
 
   if (queue.length === 0) {

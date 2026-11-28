@@ -11,6 +11,8 @@ import {
   Newspaper,
 } from "lucide-react";
 import { DashboardShell, type DashboardNavItem } from "@/components/dashboard/dashboard-shell";
+import { requirePageRole } from "@/lib/auth-guards";
+import { canAccessPath } from "@/lib/route-access";
 
 const iconClass = "size-4 shrink-0";
 
@@ -27,9 +29,17 @@ const NAV: DashboardNavItem[] = [
   { href: "/dashboard/admin/blog", label: "Editorial", icon: <Newspaper className={iconClass} /> },
 ];
 
-export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
+  const user = await requirePageRole("ADMIN", "AUTHENTICATOR");
+  // Only show the sections this role can open; each page checks again itself.
+  const nav = NAV.filter((item) => canAccessPath(user.role, item.href));
+
   return (
-    <DashboardShell title="AUTHENTICATION HUB" subtitle="Admin Dashboard" nav={NAV}>
+    <DashboardShell
+      title="AUTHENTICATION HUB"
+      subtitle={user.role === "ADMIN" ? "Admin Dashboard" : "Authenticator Dashboard"}
+      nav={nav}
+    >
       {children}
     </DashboardShell>
   );

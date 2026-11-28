@@ -4,13 +4,19 @@ import { getAdminStats } from "@/lib/queries/admin";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/money";
+import { requirePageRole } from "@/lib/auth-guards";
+import { canAccessPath } from "@/lib/route-access";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
+  const user = await requirePageRole("ADMIN", "AUTHENTICATOR");
   const stats = await getAdminStats();
 
-  const cards = [
+  // Authenticators only see the cards and shortcuts for pages they can open.
+  const allowed = (item: { href: string }) => canAccessPath(user.role, item.href);
+
+  const allCards = [
     { label: "Pending Authentication", value: stats.pendingAuth, icon: ShieldCheck, href: "/dashboard/admin/authentication", highlight: stats.pendingAuth > 0 },
     { label: "Active Listings", value: stats.activeListings, icon: Tag, href: "/dashboard/admin/listings" },
     { label: "Users", value: stats.totalUsers, icon: Users, href: "/dashboard/admin/users" },
@@ -18,6 +24,14 @@ export default async function AdminOverviewPage() {
     { label: "Open Disputes", value: stats.openDisputes, icon: AlertTriangle, href: "/dashboard/admin/orders", highlight: stats.openDisputes > 0 },
     { label: "GMV", value: formatINR(stats.gmv, { wholeRupees: true }), icon: IndianRupee, href: "/dashboard/admin/orders" },
   ];
+  const cards = allCards.filter(allowed);
+
+  const quickActions = [
+    { href: "/dashboard/admin/authentication", label: "Review Auth Queue", primary: true },
+    { href: "/dashboard/admin/products", label: "Manage Products" },
+    { href: "/dashboard/admin/drops", label: "Manage Drops" },
+    { href: "/dashboard/admin/trends", label: "Trend Weights" },
+  ].filter(allowed);
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -36,10 +50,11 @@ export default async function AdminOverviewPage() {
         <CardContent className="flex flex-col gap-3 px-4">
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Quick actions</p>
           <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm"><Link href="/dashboard/admin/authentication">Review Auth Queue</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/admin/products">Manage Products</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/admin/drops">Manage Drops</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/admin/trends">Trend Weights</Link></Button>
+            {quickActions.map((a) => (
+              <Button key={a.href} asChild size="sm" variant={a.primary ? "default" : "outline"}>
+                <Link href={a.href}>{a.label}</Link>
+              </Button>
+            ))}
           </div>
         </CardContent>
       </Card>
