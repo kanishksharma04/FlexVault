@@ -16,6 +16,13 @@ import { PriceSuggestion } from "./price-suggestion";
 import { CATEGORY_NAV } from "@/lib/nav";
 import { createListing, type CreateListingState } from "@/actions/create-listing";
 import { cn } from "@/lib/utils";
+import {
+  MAX_LISTING_PHOTOS,
+  MAX_LISTING_PRICE_INR,
+  MAX_LISTING_QUANTITY,
+  MAX_LISTING_SIZE_LENGTH,
+  MIN_LISTING_PRICE_INR,
+} from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
 
 const STEPS = ["Category", "Item", "Condition", "Pricing", "Type", "Review"];
@@ -59,7 +66,9 @@ export function SellWizard() {
     if (step === 0 && !category) return toast.error("Choose a category.");
     if (step === 1 && !product) return toast.error("Select a product from the catalog.");
     if (step === 2 && photos.length === 0) return toast.error("Upload at least one inspection photo.");
-    if (step === 3 && (!price || Number(price) <= 0)) return toast.error("Enter a valid price.");
+    if (step === 3 && (!price || !(Number(price) >= MIN_LISTING_PRICE_INR) || Number(price) > MAX_LISTING_PRICE_INR)) {
+      return toast.error(`Enter a price between ₹${MIN_LISTING_PRICE_INR} and ₹${MAX_LISTING_PRICE_INR.toLocaleString("en-IN")}.`);
+    }
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   }
 
@@ -126,7 +135,7 @@ export function SellWizard() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label>Inspection Photos</Label>
-                <PhotoUploader urls={photos} onChange={setPhotos} />
+                <PhotoUploader urls={photos} onChange={setPhotos} max={MAX_LISTING_PHOTOS} />
               </div>
             </motion.div>
           )}
@@ -136,7 +145,15 @@ export function SellWizard() {
               <PriceSuggestion productId={product.id} />
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="price-input">Your price (₹)</Label>
-                <Input id="price-input" type="number" value={price} onChange={(e) => setPrice(e.target.value)} min={1} />
+                <Input
+                  id="price-input"
+                  type="number"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  min={MIN_LISTING_PRICE_INR}
+                  max={MAX_LISTING_PRICE_INR}
+                  step="0.01"
+                />
               </div>
             </motion.div>
           )}
@@ -161,11 +178,11 @@ export function SellWizard() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="size">Size / Variant (optional)</Label>
-                  <Input id="size" value={size} onChange={(e) => setSize(e.target.value)} placeholder="UK9" />
+                  <Input id="size" value={size} onChange={(e) => setSize(e.target.value)} placeholder="UK9" maxLength={MAX_LISTING_SIZE_LENGTH} />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="quantity">Quantity</Label>
-                  <Input id="quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+                  <Input id="quantity" type="number" min={1} max={MAX_LISTING_QUANTITY} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
                 </div>
               </div>
             </motion.div>

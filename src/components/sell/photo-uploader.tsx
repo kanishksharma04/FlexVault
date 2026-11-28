@@ -6,12 +6,24 @@ import { UploadCloud, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-export function PhotoUploader({ urls, onChange }: { urls: string[]; onChange: (urls: string[]) => void }) {
+export function PhotoUploader({
+  urls,
+  onChange,
+  max,
+}: {
+  urls: string[];
+  onChange: (urls: string[]) => void;
+  max: number;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
+    if (urls.length + files.length > max) {
+      toast.error(`You can add up to ${max} photos.`);
+      return;
+    }
     setUploading(true);
     try {
       const formData = new FormData();
@@ -34,14 +46,14 @@ export function PhotoUploader({ urls, onChange }: { urls: string[]; onChange: (u
         onClick={() => inputRef.current?.click()}
         className={cn(
           "flex flex-col items-center justify-center gap-2 border border-dashed border-border py-10 text-muted-foreground transition hover:border-acid hover:text-acid",
-          uploading && "pointer-events-none opacity-60"
+          (uploading || urls.length >= max) && "pointer-events-none opacity-60"
         )}
       >
         {uploading ? <Loader2 className="size-6 animate-spin" /> : <UploadCloud className="size-6" />}
         <span className="font-mono text-xs uppercase tracking-widest">
           {uploading ? "Uploading..." : "Upload inspection photos"}
         </span>
-        <span className="text-[11px]">JPG, PNG, or WEBP — up to 8MB each</span>
+        <span className="text-[11px]">JPG, PNG, or WEBP — up to 8MB each, {max} photos max</span>
       </button>
       <input
         ref={inputRef}

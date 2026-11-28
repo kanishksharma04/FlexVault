@@ -26,6 +26,12 @@ export const SELLER_TIER_ORDER: SellerTier[] = ["BRONZE", "SILVER", "GOLD", "PLA
 export const INSURANCE_THRESHOLD_INR = 10_000;
 export const INSURANCE_RATE = 0.015; // 1.5% of item price, applied above threshold
 
+export const MIN_LISTING_PRICE_INR = 1;
+export const MAX_LISTING_PRICE_INR = 1_00_00_000; // ₹1 crore
+export const MAX_LISTING_QUANTITY = 999;
+export const MAX_LISTING_PHOTOS = 8;
+export const MAX_LISTING_SIZE_LENGTH = 20;
+
 export const PRO_MEMBERSHIP_COMMISSION_DISCOUNT = 0.02;
 export const PRO_MEMBERSHIP_PRICE_INR = 999;
 

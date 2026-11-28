@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
-import { Condition, ListingType } from "@prisma/client";
-import { isPositivePaise, toPaise } from "@/lib/money";
+import { toPaise } from "@/lib/money";
+import { createListingSchema } from "@/lib/validations/listing";
 
 export type CreateListingState = {
   error?: string;
@@ -16,54 +16,47 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
   const seller = await requireRole("SELLER", "ADMIN");
   if (!seller) return { error: "You must be logged in as a seller to list an item." };
 
-  const productId = String(formData.get("productId") ?? "");
-  // The sell form takes rupees; the listing stores integer paise.
-  const price = toPaise(Number(formData.get("price")));
-  const quantity = Number(formData.get("quantity") ?? 1);
-  const conditionInput = String(formData.get("condition") ?? "NEW");
-  const listingTypeInput = String(formData.get("listingType") ?? "FIXED");
-  const size = String(formData.get("size") ?? "").trim() || null;
-  const photos = formData.getAll("photoUrl").map(String).filter(Boolean);
+  // The sell form takes rupees; the listing stores integer paise. Blank or
+  // non-numeric input becomes NaN/0 and fails the schema's price check.
+  const rawPrice = String(formData.get("price") ?? "").trim();
+  const rawQuantity = String(formData.get("quantity") ?? "").trim();
+  const parsed = createListingSchema.safeParse({
+    productId: String(formData.get("productId") ?? ""),
+    price: rawPrice ? toPaise(Number(rawPrice)) : Number.NaN,
+    quantity: rawQuantity ? Number(rawQuantity) : 1,
+    condition: String(formData.get("condition") ?? "NEW"),
+    listingType: String(formData.get("listingType") ?? "FIXED"),
+    size: String(formData.get("size") ?? ""),
+    photos: formData.getAll("photoUrl").map(String).filter(Boolean),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the listing details." };
+  const { productId, price, quantity, condition, listingType, size, photos } = parsed.data;
 
-  if (!productId) return { error: "Select a product to list." };
-  if (!isPositivePaise(price)) return { error: "Enter a valid price." };
-  if (photos.length === 0) return { error: "Upload at least one inspection photo." };
-  if (!(Object.values(Condition) as string[]).includes(conditionInput)) {
-    return { error: "Select a valid condition." };
-  }
-  if (!(Object.values(ListingType) as string[]).includes(listingTypeInput)) {
-    return { error: "Select a valid listing type." };
-  }
-  const condition = conditionInput as Condition;
-  const listingType = listingTypeInput as ListingType;
-
-  const product = await db.product.findUnique({ where: { id: productId } });
-  if (!product) return { error: "Product not found." };
+  const product = await db.product.findUnique({ where: { id: productId }, select: { archivedAt: true } });
+  if (!product || product.archivedAt) return { error: "Product not found." };
 
   const auctionEndsAt = listingType === "AUCTION" ? new Date(Date.now() + 5 * 86_400_000) : null;
   const preorderShipsAt = listingType === "PREORDER" ? new Date(Date.now() + 21 * 86_400_000) : null;
 
+  // One nested write: the listing and its authentication record are created
+  // together or not at all, so the queue never has a listing it can't review.
   const listing = await db.listing.create({
     data: {
       sellerId: seller.id,
       productId,
       price,
-      quantity: Number.isFinite(quantity) && quantity > 0 && quantity <= 999 ? quantity : 1,
+      quantity,
       condition,
       listingType,
       size,
       status: "PENDING_AUTH",
       auctionEndsAt,
       preorderShipsAt,
+      authenticationRecord: {
+        create: { status: "PENDING", inspectionPhotos: photos },
+      },
     },
-  });
-
-  await db.authenticationRecord.create({
-    data: {
-      listingId: listing.id,
-      status: "PENDING",
-      inspectionPhotos: photos,
-    },
+    select: { id: true },
   });
 
   revalidatePath("/dashboard/seller/listings");
