@@ -6,6 +6,7 @@ import { getBuyerBids } from "@/lib/queries/buyer";
 import { EmptyState } from "@/components/vault/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function BuyerBidsPage() {
                 <div className="flex-1">
                   <p className="line-clamp-1 text-sm font-semibold">{bid.listing.product.name}</p>
                   <p className="font-mono text-xs text-muted-foreground">
-                    Your bid ₹{bid.amount.toLocaleString("en-IN")}
+                    Your bid {formatINR(bid.amount)}
                     {isTopBid && bid.status === "ACTIVE" ? " · Highest bid" : ""}
                   </p>
                 </div>

@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/vault/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
+import { commissionAmount, netPayout } from "@/lib/business/fees";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -41,18 +43,18 @@ export default async function SellerPayoutsPage() {
         </TableHeader>
         <TableBody>
           {orders.map((o) => {
-            const commission = o.price * o.commissionRate;
-            const net = o.price - commission;
+            const commission = commissionAmount(o.price, o.commissionRate);
+            const net = netPayout(o.price, o.commissionRate);
             const paid = o.status === "DELIVERED";
             return (
               <TableRow key={o.id}>
                 <TableCell className="line-clamp-1 max-w-48 text-sm">{o.listing.product.name}</TableCell>
-                <TableCell className="font-mono text-sm">₹{o.price.toLocaleString("en-IN")}</TableCell>
+                <TableCell className="font-mono text-sm">{formatINR(o.price)}</TableCell>
                 <TableCell className="font-mono text-sm text-muted-foreground">
-                  -₹{Math.round(commission).toLocaleString("en-IN")} ({(o.commissionRate * 100).toFixed(1)}%)
+                  -{formatINR(commission, { wholeRupees: true })} ({(o.commissionRate * 100).toFixed(1)}%)
                 </TableCell>
                 <TableCell className="font-mono text-sm font-bold text-acid">
-                  ₹{Math.round(net).toLocaleString("en-IN")}
+                  {formatINR(net, { wholeRupees: true })}
                 </TableCell>
                 <TableCell>
                   <Badge variant={paid ? "acid" : "outline"}>{paid ? "Paid" : "Pending"}</Badge>

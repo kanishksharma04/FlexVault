@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { updateListing, archiveListing } from "@/actions/listings";
 import type { Condition, ListingStatus, ListingType } from "@prisma/client";
+import { formatINR, fromPaise, toPaise } from "@/lib/money";
 
 export type SellerListingRow = {
   id: string;
@@ -73,7 +74,7 @@ export function ListingsTable({ listings }: { listings: SellerListingRow[] }) {
                   </div>
                 </div>
               </TableCell>
-              <TableCell className="font-mono text-acid">₹{l.price.toLocaleString("en-IN")}</TableCell>
+              <TableCell className="font-mono text-acid">{formatINR(l.price)}</TableCell>
               <TableCell className="font-mono">{l.quantity}</TableCell>
               <TableCell className="font-mono text-xs">{l.listingType}</TableCell>
               <TableCell>
@@ -105,7 +106,7 @@ export function ListingsTable({ listings }: { listings: SellerListingRow[] }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 const formData = new FormData(e.currentTarget);
-                const price = Number(formData.get("price"));
+                const price = toPaise(Number(formData.get("price")));
                 const quantity = Number(formData.get("quantity"));
                 startTransition(async () => {
                   const res = await updateListing(editing.id, { price, quantity });
@@ -121,7 +122,7 @@ export function ListingsTable({ listings }: { listings: SellerListingRow[] }) {
             >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="price">Price (₹)</Label>
-                <Input id="price" name="price" type="number" defaultValue={editing.price} min={1} required />
+                <Input id="price" name="price" type="number" defaultValue={fromPaise(editing.price)} min={1} step="0.01" required />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="quantity">Quantity</Label>

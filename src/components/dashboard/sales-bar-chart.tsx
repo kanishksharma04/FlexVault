@@ -1,5 +1,7 @@
 "use client";
 
+import { formatINR } from "@/lib/money";
+
 export function SalesBarChart({ data }: { data: { date: string; total: number }[] }) {
   const max = Math.max(...data.map((d) => d.total), 1);
   const hasSales = data.some((d) => d.total > 0);
@@ -21,7 +23,7 @@ export function SalesBarChart({ data }: { data: { date: string; total: number }[
             style={{ height: `${Math.max(2, (d.total / max) * 100)}%` }}
           />
           <div className="pointer-events-none absolute -top-8 hidden whitespace-nowrap rounded-sm border border-border bg-vault-2 px-2 py-1 font-mono text-[10px] group-hover:block">
-            ₹{d.total.toLocaleString("en-IN")}
+            {formatINR(d.total)}
           </div>
         </div>
       ))}

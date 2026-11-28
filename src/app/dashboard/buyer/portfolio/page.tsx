@@ -6,6 +6,7 @@ import { getBuyerPortfolio } from "@/lib/queries/buyer";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/vault/empty-state";
 import { cn } from "@/lib/utils";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +29,11 @@ export default async function PortfolioPage() {
   const rising = totalPnlAbs >= 0;
 
   const statCards = [
-    { label: "Invested", value: `₹${totalInvested.toLocaleString("en-IN")}`, icon: IndianRupee, tone: "neutral" as const },
-    { label: "Current Value", value: `₹${totalCurrentValue.toLocaleString("en-IN")}`, icon: Wallet, tone: "neutral" as const },
+    { label: "Invested", value: formatINR(totalInvested), icon: IndianRupee, tone: "neutral" as const },
+    { label: "Current Value", value: formatINR(totalCurrentValue), icon: Wallet, tone: "neutral" as const },
     {
       label: "Unrealized P&L",
-      value: `${rising ? "+" : ""}₹${Math.abs(totalPnlAbs).toLocaleString("en-IN")}`,
+      value: `${rising ? "+" : ""}${formatINR(Math.abs(totalPnlAbs))}`,
       icon: rising ? TrendingUp : TrendingDown,
       tone: rising ? ("up" as const) : ("down" as const),
     },
@@ -77,7 +78,7 @@ export default async function PortfolioPage() {
                         <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{h.product.brand}</p>
                         <p className="line-clamp-1 text-sm font-semibold">{h.product.name}</p>
                         <p className="font-mono text-xs text-muted-foreground">
-                          Bought ₹{h.costBasis.toLocaleString("en-IN")} · Now ₹{Math.round(h.currentPrice).toLocaleString("en-IN")}
+                          Bought {formatINR(h.costBasis)} · Now {formatINR(h.currentPrice, { wholeRupees: true })}
                         </p>
                       </div>
                     </div>
@@ -88,7 +89,7 @@ export default async function PortfolioPage() {
                       )}
                     >
                       {itemRising ? "▲" : "▼"} {itemRising ? "+" : ""}
-                      {h.pnlPercent}% ({itemRising ? "+" : ""}₹{Math.abs(Math.round(h.pnlAbs)).toLocaleString("en-IN")})
+                      {h.pnlPercent}% ({itemRising ? "+" : ""}{formatINR(Math.abs(h.pnlAbs), { wholeRupees: true })})
                     </div>
                   </CardContent>
                 </Card>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import type { MarketMoverEntry } from "@/lib/queries/market";
+import { formatINR } from "@/lib/money";
 
 export function MarketMoversFeed({ entries }: { entries: MarketMoverEntry[] }) {
   if (entries.length === 0) {
@@ -39,7 +40,7 @@ export function MarketMoversFeed({ entries }: { entries: MarketMoverEntry[] }) {
                   <span className="font-semibold">{e.productName}</span>
                 </p>
                 <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {e.brand} · ₹{e.price.toLocaleString("en-IN")}
+                  {e.brand} · {formatINR(e.price)}
                 </p>
               </div>
               <span className={`font-mono text-sm font-bold ${rising ? "text-acid" : "text-hype"}`}>

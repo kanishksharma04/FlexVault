@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { TierProgress } from "@/components/dashboard/tier-progress";
 import { SalesBarChart } from "@/components/dashboard/sales-bar-chart";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function SellerOverviewPage() {
     { label: "Active Listings", value: stats.activeListings, icon: Tag },
     { label: "Pending Auth", value: stats.pendingAuth, icon: Clock },
     { label: "Total Sales", value: stats.totalSales, icon: TrendingUp },
-    { label: "Net Payout", value: `₹${Math.round(stats.netPayout).toLocaleString("en-IN")}`, icon: Wallet },
+    { label: "Net Payout", value: formatINR(stats.netPayout, { wholeRupees: true }), icon: Wallet },
   ];
 
   return (

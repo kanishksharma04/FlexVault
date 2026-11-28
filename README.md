@@ -165,12 +165,13 @@ src/
     api/                  A few routes for things that need a plain HTTP endpoint (search, uploads, etc.)
   components/           Every reusable UI piece — buttons, cards, dashboard widgets, and so on
   lib/
-    business/            The actual formulas — trend score, price suggestions, commission tiers, certificate hashing
+    business/            The actual formulas — trend score, price suggestions, commission and insurance fees, certificate hashing
     queries/              Reusable database queries, grouped by which dashboard/page uses them
     validations/           Zod schemas (the rules that check form input is valid)
     auth.ts, auth.config.ts  Login setup (split into two files — explained in Authentication Flow below)
     auth-guards.ts        Shared "is this user allowed to do this?" helper functions
     db.ts                 The single shared database connection
+    money.ts              Prices are stored as whole paise (₹1 = 100); converts rupees ↔ paise and formats ₹ amounts
     rate-limit.ts          The Upstash-based rate limiter
     email.ts, email-templates.ts  The Resend-based email adapter and its message templates
     uploads.ts             Picks where uploaded files get saved (cloud storage or local disk)

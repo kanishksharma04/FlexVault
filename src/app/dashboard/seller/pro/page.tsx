@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
 import { ProUpgradeButton } from "@/components/dashboard/pro-upgrade-button";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
+import { formatINR, toPaise } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function SellerProPage() {
     <div className="mx-auto max-w-lg border border-acid/30 bg-card p-8 text-center">
       <Crown className="mx-auto size-8 text-gold" />
       <h2 className="mt-3 font-display text-2xl tracking-wide">FLEX VAULT PRO</h2>
-      <p className="mt-1 font-mono text-sm text-muted-foreground">₹{PRO_MEMBERSHIP_PRICE_INR}/month</p>
+      <p className="mt-1 font-mono text-sm text-muted-foreground">{formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month</p>
 
       {user?.isProMember ? (
         <Badge variant="acid" className="mx-auto mt-4 w-fit">

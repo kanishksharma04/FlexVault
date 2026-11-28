@@ -16,6 +16,7 @@ import { PriceSuggestion } from "./price-suggestion";
 import { CATEGORY_NAV } from "@/lib/nav";
 import { createListing, type CreateListingState } from "@/actions/create-listing";
 import { cn } from "@/lib/utils";
+import { formatINR, toPaise } from "@/lib/money";
 
 const STEPS = ["Category", "Item", "Condition", "Pricing", "Type", "Review"];
 
@@ -192,7 +193,7 @@ export function SellWizard() {
               <div className="flex flex-col gap-2 border border-border bg-card p-4 font-mono text-sm">
                 <Row label="Product" value={product.name} />
                 <Row label="Condition" value={condition.replace(/_/g, " ")} />
-                <Row label="Price" value={`₹${Number(price || 0).toLocaleString("en-IN")}`} />
+                <Row label="Price" value={formatINR(toPaise(Number(price || 0)))} />
                 <Row label="Type" value={listingType} />
                 {size && <Row label="Size" value={size} />}
                 <Row label="Quantity" value={quantity} />

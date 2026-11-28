@@ -1,5 +1,6 @@
 import { ListingType, ListingStatus, AuthDecision, Condition } from "@prisma/client";
 import { db } from "./lib/db";
+import { formatINR, toPaise } from "../src/lib/money";
 import { generateCertificateHash } from "../src/lib/business/certificate";
 
 
@@ -39,7 +40,7 @@ async function main() {
     }
 
     const seller = pick(sellers);
-    const price = randInt(fix.priceRange[0], fix.priceRange[1]);
+    const price = toPaise(randInt(fix.priceRange[0], fix.priceRange[1])); // priceRange is rupees
     const listing = await db.listing.create({
       data: {
         sellerId: seller.id,
@@ -65,7 +66,7 @@ async function main() {
       },
     });
 
-    console.log(`Added active listing for ${fix.name} at ₹${price}.`);
+    console.log(`Added active listing for ${fix.name} at ${formatINR(price)}.`);
   }
 }
 

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { trendTemperature } from "@/lib/business/trend";
 import { mockProductImage } from "@/lib/mock-image";
+import { formatINR } from "@/lib/money";
 
 export type ProductCardData = {
   slug: string;
@@ -90,7 +91,7 @@ export function ProductCard({ product, className }: { product: ProductCardData; 
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">From</p>
               <p className="flex items-center gap-1.5 font-mono text-sm font-bold text-acid">
-                {product.fromPrice ? `₹${product.fromPrice.toLocaleString("en-IN")}` : "No listings"}
+                {product.fromPrice ? formatINR(product.fromPrice) : "No listings"}
                 {product.priceChangePercent != null && Math.abs(product.priceChangePercent) >= 0.1 && (
                   <span className={cn("text-[10px] font-bold", product.priceChangePercent >= 0 ? "text-acid" : "text-hype")}>
                     {product.priceChangePercent >= 0 ? "▲" : "▼"}

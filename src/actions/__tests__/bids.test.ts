@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 import { placeBid } from "../bids";
+import { toPaise } from "@/lib/money";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
 // only needs to stand in for the no-args `() => Promise<Session | null>` form
@@ -105,7 +106,7 @@ describe("placeBid", () => {
     mockDb.listing.findUnique.mockResolvedValue({
       listingType: "FIXED",
       status: "ACTIVE",
-      price: 1000,
+      price: toPaise(1000),
       auctionEndsAt: null,
       bids: [],
     });
@@ -116,7 +117,7 @@ describe("placeBid", () => {
 
   it("rejects bidding after the auction has ended", async () => {
     signInAs(session);
-    mockActiveAuction({ price: 1000, auctionEndsAt: new Date(Date.now() - 1000) });
+    mockActiveAuction({ price: toPaise(1000), auctionEndsAt: new Date(Date.now() - 1000) });
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "900" }));
     expect(result.error).toMatch(/auction has ended/i);
@@ -124,7 +125,7 @@ describe("placeBid", () => {
 
   it("rejects a bid at or below the current top bid", async () => {
     signInAs(session);
-    mockActiveAuction({ price: 1000, topBid: 1000 });
+    mockActiveAuction({ price: toPaise(1000), topBid: toPaise(1000) });
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "1000" }));
     expect(result.error).toMatch(/must be higher/i);
@@ -132,7 +133,7 @@ describe("placeBid", () => {
 
   it("falls back to 80% of listing price as the floor when there are no bids yet", async () => {
     signInAs(session);
-    mockActiveAuction({ price: 1000 }); // no bids -> floor is 800
+    mockActiveAuction({ price: toPaise(1000) }); // no bids -> floor is 800
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "800" }));
     expect(result.error).toBe("Bid must be higher than ₹800.");
@@ -140,7 +141,7 @@ describe("placeBid", () => {
 
   it("places a winning bid and outbids the previous top bid inside a serializable transaction", async () => {
     signInAs(session);
-    mockActiveAuction({ price: 1000, topBid: 1000 });
+    mockActiveAuction({ price: toPaise(1000), topBid: toPaise(1000) });
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
     mockDb.bid.create.mockResolvedValue({ id: "bid1" });
 
@@ -152,7 +153,7 @@ describe("placeBid", () => {
       data: { status: "OUTBID" },
     });
     expect(mockDb.bid.create).toHaveBeenCalledWith({
-      data: { listingId: "l1", bidderId: "bidder1", amount: 1100, status: "ACTIVE" },
+      data: { listingId: "l1", bidderId: "bidder1", amount: toPaise(1100), status: "ACTIVE" }, // the form sends rupees
     });
     expect(mockDb.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
@@ -165,7 +166,7 @@ describe("placeBid", () => {
 
   it("doesn't email an outbid notice when the previous top bidder has no email on file", async () => {
     signInAs(session);
-    mockActiveAuction({ price: 1000, topBid: 1000, previousBidder: { id: "previous-bidder", name: "Priya", email: null } });
+    mockActiveAuction({ price: toPaise(1000), topBid: toPaise(1000), previousBidder: { id: "previous-bidder", name: "Priya", email: null } });
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
     mockDb.bid.create.mockResolvedValue({ id: "bid1" });
 
@@ -177,8 +178,8 @@ describe("placeBid", () => {
   it("doesn't email an outbid notice when the bidder is raising their own top bid", async () => {
     signInAs(session);
     mockActiveAuction({
-      price: 1000,
-      topBid: 1000,
+      price: toPaise(1000),
+      topBid: toPaise(1000),
       previousBidder: { id: "bidder1", name: "Same Bidder", email: "bidder1@flexvault.in" },
     });
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
@@ -201,5 +202,26 @@ describe("placeBid", () => {
     const result = await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
 
     expect(result.error).toMatch(/try again/i);
+  });
+
+  it("converts the rupees typed in the form to paise, including paise", async () => {
+    signInAs(session);
+    mockActiveAuction({ price: toPaise(1000), topBid: toPaise(1000) });
+
+    const result = await placeBid({}, formData({ listingId: "l1", amount: "1000.50" }));
+
+    expect(result.success).toBe(true);
+    expect(mockDb.bid.create).toHaveBeenCalledWith({
+      data: { listingId: "l1", bidderId: "bidder1", amount: 100_050, status: "ACTIVE" },
+    });
+  });
+
+  it("rejects an amount too large for the money column before touching the database", async () => {
+    signInAs(session);
+
+    const result = await placeBid({}, formData({ listingId: "l1", amount: "30000000" })); // ₹3 crore
+
+    expect(result.error).toMatch(/valid bid amount/i);
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
   });
 });

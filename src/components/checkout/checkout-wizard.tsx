@@ -13,7 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StepProgress } from "./step-progress";
 import { useCart } from "@/components/cart/cart-context";
 import { submitOrder, type CheckoutState } from "@/actions/checkout";
-import { INSURANCE_THRESHOLD_INR, INSURANCE_RATE } from "@/lib/business/constants";
+import { INSURANCE_THRESHOLD_INR } from "@/lib/business/constants";
+import { insuranceFee, isInsurable } from "@/lib/business/fees";
+import { formatINR, toPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Shipping", "Payment", "Review"];
@@ -52,9 +54,9 @@ export function CheckoutWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.success]);
 
-  const insuranceEligible = useMemo(() => items.filter((i) => i.price >= INSURANCE_THRESHOLD_INR), [items]);
+  const insuranceEligible = useMemo(() => items.filter((i) => isInsurable(i.price)), [items]);
   const insuranceTotal = insuranceEligible.reduce(
-    (sum, i) => sum + (insurance[i.listingId] !== false ? Math.round(i.price * INSURANCE_RATE) : 0),
+    (sum, i) => sum + (insurance[i.listingId] !== false ? insuranceFee(i.price) : 0),
     0
   );
   const total = subtotal + insuranceTotal;
@@ -232,7 +234,7 @@ export function CheckoutWizard() {
                         {item.size ? ` · ${item.size}` : ""}
                       </p>
                     </div>
-                    <p className="font-mono text-sm font-bold text-acid">₹{item.price.toLocaleString("en-IN")}</p>
+                    <p className="font-mono text-sm font-bold text-acid">{formatINR(item.price)}</p>
                   </div>
                 ))}
               </div>
@@ -254,11 +256,11 @@ export function CheckoutWizard() {
                         />
                         <span className="line-clamp-1 text-muted-foreground">{item.productName}</span>
                       </span>
-                      <span className="font-mono text-xs">₹{Math.round(item.price * INSURANCE_RATE).toLocaleString("en-IN")}</span>
+                      <span className="font-mono text-xs">{formatINR(insuranceFee(item.price))}</span>
                     </label>
                   ))}
                   <p className="font-mono text-[10px] text-muted-foreground">
-                    Recommended for items over ₹{INSURANCE_THRESHOLD_INR.toLocaleString("en-IN")} — covers loss or damage in transit.
+                    Recommended for items over {formatINR(toPaise(INSURANCE_THRESHOLD_INR))} — covers loss or damage in transit.
                   </p>
                 </div>
               )}
@@ -266,15 +268,15 @@ export function CheckoutWizard() {
               <div className="flex flex-col gap-1 border-t border-border pt-3 font-mono text-sm">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal</span>
-                  <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                  <span>{formatINR(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>Insurance</span>
-                  <span>₹{insuranceTotal.toLocaleString("en-IN")}</span>
+                  <span>{formatINR(insuranceTotal)}</span>
                 </div>
                 <div className="mt-1 flex justify-between text-base font-bold text-acid">
                   <span>Total</span>
-                  <span>₹{total.toLocaleString("en-IN")}</span>
+                  <span>{formatINR(total)}</span>
                 </div>
               </div>
 
@@ -285,7 +287,7 @@ export function CheckoutWizard() {
                   Back
                 </Button>
                 <Button type="submit" size="lg" disabled={pending}>
-                  {pending ? "Placing order..." : `Place Order — ₹${total.toLocaleString("en-IN")}`}
+                  {pending ? "Placing order..." : `Place Order — ${formatINR(total)}`}
                 </Button>
               </div>
             </motion.form>

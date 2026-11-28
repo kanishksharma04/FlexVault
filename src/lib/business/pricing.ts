@@ -1,10 +1,12 @@
+import { formatINR } from "@/lib/money";
+
 /**
  * Heuristic price suggestion: blends recent sold comps with a trend-score
  * premium/discount. Not an ML model — a transparent, explainable formula
  * a seller can sanity-check against comps.
  */
 export function suggestPriceRange(
-  recentSoldPrices: number[],
+  recentSoldPrices: number[], // paise
   trendScore: number
 ): { low: number; mid: number; high: number; basis: string } {
   if (recentSoldPrices.length === 0) {
@@ -26,6 +28,6 @@ export function suggestPriceRange(
     low,
     mid,
     high,
-    basis: `Based on ${recentSoldPrices.length} recent sale${recentSoldPrices.length === 1 ? "" : "s"} (median ₹${median.toLocaleString("en-IN")}) adjusted for a trend score of ${trendScore}.`,
+    basis: `Based on ${recentSoldPrices.length} recent sale${recentSoldPrices.length === 1 ? "" : "s"} (median ${formatINR(median)}) adjusted for a trend score of ${trendScore}.`,
   };
 }

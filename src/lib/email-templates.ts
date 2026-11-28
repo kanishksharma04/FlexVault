@@ -1,3 +1,5 @@
+import { formatINR } from "@/lib/money";
+
 const ACCENT = "#c6f135";
 const INK = "#0a0a0b";
 const MUTED = "#8a8a85";
@@ -38,8 +40,9 @@ function subjectLine(value: string): string {
   return value.replace(/[\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim();
 }
 
-function money(amount: number): string {
-  return escapeHtml(`₹${amount.toLocaleString("en-IN")}`);
+/** `paise` is an integer amount in paise. */
+function money(paise: number): string {
+  return escapeHtml(formatINR(paise));
 }
 
 export function orderConfirmationEmail(params: {

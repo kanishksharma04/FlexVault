@@ -4,7 +4,9 @@ import { mockProductImages } from "../src/lib/mock-image";
 import { PRODUCT_IMAGE_OVERRIDES } from "../src/lib/product-images";
 import { calcTrendScore, trendReasonSummary } from "../src/lib/business/trend";
 import { generateCertificateHash } from "../src/lib/business/certificate";
-import { SELLER_TIER_COMMISSION, INSURANCE_THRESHOLD_INR } from "../src/lib/business/constants";
+import { SELLER_TIER_COMMISSION } from "../src/lib/business/constants";
+import { insuranceFee as insuranceFeeFor, isInsurable, openingBidFloor } from "../src/lib/business/fees";
+import { toPaise } from "../src/lib/money";
 
 const db = new PrismaClient();
 
@@ -281,7 +283,7 @@ async function main() {
       price = Math.max(floor, Math.min(ceil, Math.round(price * (1 + randFloat(-4, 4) / 100))));
       entries.push({
         productId: product.id,
-        price,
+        price: toPaise(price), // priceRange is in rupees; the DB stores paise
         recordedAt: new Date(Date.now() - day * 86_400_000),
       });
     }
@@ -297,7 +299,7 @@ async function main() {
     const numListings = randInt(2, 4);
     for (let i = 0; i < numListings; i++) {
       const seller = pick(allSellers);
-      const price = randInt(priceRange[0], priceRange[1]);
+      const price = toPaise(randInt(priceRange[0], priceRange[1])); // paise
       const listingType = Math.random() < 0.15 ? ListingType.AUCTION : Math.random() < 0.28 ? ListingType.PREORDER : ListingType.FIXED;
       const statusRoll = Math.random();
       const status =
@@ -360,7 +362,7 @@ async function main() {
       // Bids for active auctions
       if (listingType === ListingType.AUCTION && status === ListingStatus.ACTIVE) {
         const bidders = pickMany(allBuyers, randInt(2, 5));
-        let currentAmount = Math.round(price * 0.8);
+        let currentAmount = openingBidFloor(price);
         for (let b = 0; b < bidders.length; b++) {
           currentAmount = Math.round(currentAmount * randFloat(1.03, 1.12));
           await db.bid.create({
@@ -379,8 +381,8 @@ async function main() {
       if (status === ListingStatus.SOLD) {
         const buyer = pick(allBuyers);
         const commissionRate = SELLER_TIER_COMMISSION[seller.sellerTier];
-        const insuranceOpted = price >= INSURANCE_THRESHOLD_INR && Math.random() < 0.6;
-        const insuranceFee = insuranceOpted ? Math.round(price * 0.015) : 0;
+        const insuranceOpted = isInsurable(price) && Math.random() < 0.6;
+        const insuranceFee = insuranceOpted ? insuranceFeeFor(price) : 0;
         const orderStatusRoll = Math.random();
         const orderStatus =
           orderStatusRoll < 0.15 ? OrderStatus.AUTHENTICATED :

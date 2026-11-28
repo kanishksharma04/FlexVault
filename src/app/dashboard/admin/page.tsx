@@ -3,6 +3,7 @@ import { ShieldCheck, Tag, Users, ClipboardList, AlertTriangle, IndianRupee } fr
 import { getAdminStats } from "@/lib/queries/admin";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function AdminOverviewPage() {
     { label: "Users", value: stats.totalUsers, icon: Users, href: "/dashboard/admin/users" },
     { label: "Total Orders", value: stats.totalOrders, icon: ClipboardList, href: "/dashboard/admin/orders" },
     { label: "Open Disputes", value: stats.openDisputes, icon: AlertTriangle, href: "/dashboard/admin/orders", highlight: stats.openDisputes > 0 },
-    { label: "GMV", value: `₹${Math.round(stats.gmv).toLocaleString("en-IN")}`, icon: IndianRupee, href: "/dashboard/admin/orders" },
+    { label: "GMV", value: formatINR(stats.gmv, { wholeRupees: true }), icon: IndianRupee, href: "/dashboard/admin/orders" },
   ];
 
   return (

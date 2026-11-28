@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { formatINR } from "@/lib/money";
 
 type PricePoint = { price: number; recordedAt: Date | string };
 
@@ -35,7 +36,7 @@ export function PriceChart({
 
   const first = points[0];
   const latest = points[points.length - 1];
-  const changeAbs = Math.round((latest - first) * 100) / 100;
+  const changeAbs = latest - first; // whole paise
   const changePercent = first === 0 ? 0 : Math.round((changeAbs / first) * 1000) / 10;
   const rising = changeAbs >= 0;
   const color = rising ? "#c6f135" : "#ff4d1c";
@@ -63,7 +64,7 @@ export function PriceChart({
           <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
             {active ? new Date(shown.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Current price"}
           </p>
-          <p className="font-mono text-2xl font-bold">₹{Math.round(shownPrice).toLocaleString("en-IN")}</p>
+          <p className="font-mono text-2xl font-bold">{formatINR(shownPrice, { wholeRupees: true })}</p>
         </div>
         <div
           className={cn(
@@ -72,7 +73,7 @@ export function PriceChart({
           )}
         >
           {rising ? "▲" : "▼"} {rising ? "+" : ""}
-          {changePercent}% ({rising ? "+" : ""}₹{Math.abs(changeAbs).toLocaleString("en-IN")})
+          {changePercent}% ({rising ? "+" : ""}{formatINR(Math.abs(changeAbs))})
         </div>
       </div>
 
@@ -105,9 +106,9 @@ export function PriceChart({
       </div>
 
       <div className="flex justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-        <span>Low ₹{Math.round(min).toLocaleString("en-IN")}</span>
+        <span>Low {formatINR(min, { wholeRupees: true })}</span>
         <span>{history.length}-day range</span>
-        <span>High ₹{Math.round(max).toLocaleString("en-IN")}</span>
+        <span>High {formatINR(max, { wholeRupees: true })}</span>
       </div>
     </div>
   );

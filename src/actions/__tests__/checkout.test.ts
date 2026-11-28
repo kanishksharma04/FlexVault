@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
 import { submitOrder } from "../checkout";
+import { toPaise } from "@/lib/money";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
 // only needs to stand in for the no-args `() => Promise<Session | null>` form
@@ -110,7 +111,7 @@ describe("submitOrder", () => {
 
   it("applies the seller's tier commission with no pro discount", async () => {
     signInAs(session);
-    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
 
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
@@ -122,7 +123,7 @@ describe("submitOrder", () => {
 
   it("discounts commission for pro members, clamped to a 2% floor", async () => {
     signInAs(session);
-    mockListing({ price: 5000, sellerTier: "PLATINUM", isProMember: true });
+    mockListing({ price: toPaise(5000), sellerTier: "PLATINUM", isProMember: true });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
@@ -133,21 +134,22 @@ describe("submitOrder", () => {
   });
 
   it("charges insurance above the price threshold when opted in", async () => {
+    // 1.5% of ₹20,000 = ₹300 = 30,000 paise.
     signInAs(session);
-    mockListing({ price: 20000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(20000), sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", insuranceListingId: "l1", ...SHIPPING_FIELDS }));
 
     expect(mockDb.order.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ insuranceOpted: true, insuranceFee: Math.round(20000 * 0.015) }),
+        data: expect.objectContaining({ insuranceOpted: true, insuranceFee: 30_000 }),
       })
     );
   });
 
   it("skips insurance below the price threshold even if opted in", async () => {
     signInAs(session);
-    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", insuranceListingId: "l1", ...SHIPPING_FIELDS }));
 
@@ -158,7 +160,7 @@ describe("submitOrder", () => {
 
   it("returns a friendly error and skips order creation when a listing is claimed mid-checkout", async () => {
     signInAs(session);
-    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
     mockDb.listing.updateMany.mockResolvedValue({ count: 0 }); // someone else bought it first
 
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
@@ -169,7 +171,7 @@ describe("submitOrder", () => {
 
   it("emails an order confirmation to the buyer when the order succeeds", async () => {
     signInAs({ user: { ...session.user, name: "Aditya", email: "buyer@flexvault.in" } });
-    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
@@ -180,7 +182,7 @@ describe("submitOrder", () => {
 
   it("skips the email when the buyer has no email on file", async () => {
     signInAs(session); // session.user.email === ""
-    mockListing({ price: 5000, sellerTier: "BRONZE", isProMember: false });
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 

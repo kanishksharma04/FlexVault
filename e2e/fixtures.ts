@@ -5,6 +5,8 @@
  * never depends on what the (randomized) demo seed happened to produce.
  */
 
+import { toPaise } from "../src/lib/money";
+
 export const DEMO_PASSWORD = "FlexVault@123";
 
 export const BUYER = { email: "buyer@flexvault.in", password: DEMO_PASSWORD };
@@ -18,9 +20,9 @@ export const CHECKOUT_FIXTURE = {
   productSlug: "e2e-checkout-drip-runner",
   productName: "E2E Checkout Drip Runner",
   brand: "Vault Test Co.",
-  // Above INSURANCE_THRESHOLD_INR so the checkout review step's insurance
-  // toggle is exercised too.
-  price: 12_999,
+  // Paise, like the DB. Above INSURANCE_THRESHOLD_INR so the checkout review
+  // step's insurance toggle is exercised too.
+  price: toPaise(12_999),
   sellerEmail: "seller.silver@flexvault.in",
 };
 
@@ -29,6 +31,6 @@ export const AUCTION_FIXTURE = {
   productSlug: "e2e-auction-hype-racer",
   productName: "E2E Auction Hype Racer",
   brand: "Vault Test Co.",
-  price: 8_000, // starting top bid = price * 0.8 = 6,400
+  price: toPaise(8_000), // paise; starting top bid = price * 0.8 = ₹6,400
   sellerEmail: AUCTION_SELLER.email,
 };

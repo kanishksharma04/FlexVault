@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 import { orderConfirmationEmail } from "@/lib/email-templates";
-import { SELLER_TIER_COMMISSION, INSURANCE_THRESHOLD_INR, INSURANCE_RATE, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
+import { commissionRateFor, insuranceFee as insuranceFeeFor, isInsurable } from "@/lib/business/fees";
 
 export type CheckoutState = {
   error?: string;
@@ -63,13 +63,11 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
     const ids: string[] = [];
 
     for (const listing of listings) {
-      const baseCommission = SELLER_TIER_COMMISSION[listing.seller.sellerTier];
-      const commissionRate = listing.seller.isProMember
-        ? Math.max(0.02, baseCommission - PRO_MEMBERSHIP_COMMISSION_DISCOUNT)
-        : baseCommission;
+      const commissionRate = commissionRateFor(listing.seller.sellerTier, listing.seller.isProMember);
 
-      const insuranceOpted = listing.price >= INSURANCE_THRESHOLD_INR && insuranceListingIds.has(listing.id);
-      const insuranceFee = insuranceOpted ? Math.round(listing.price * INSURANCE_RATE) : 0;
+      // Prices are integer paise; the fee is rounded to whole paise.
+      const insuranceOpted = isInsurable(listing.price) && insuranceListingIds.has(listing.id);
+      const insuranceFee = insuranceOpted ? insuranceFeeFor(listing.price) : 0;
 
       // Conditional update so two concurrent checkouts can't both claim the
       // same listing — only the first to flip ACTIVE -> SOLD wins.
@@ -110,8 +108,8 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
 
   if (user.email) {
     const total = listings.reduce((sum, listing) => {
-      const insuranceOpted = listing.price >= INSURANCE_THRESHOLD_INR && insuranceListingIds.has(listing.id);
-      return sum + listing.price + (insuranceOpted ? Math.round(listing.price * INSURANCE_RATE) : 0);
+      const insuranceOpted = isInsurable(listing.price) && insuranceListingIds.has(listing.id);
+      return sum + listing.price + (insuranceOpted ? insuranceFeeFor(listing.price) : 0);
     }, 0);
 
     sendEmail({

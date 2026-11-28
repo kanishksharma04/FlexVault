@@ -11,6 +11,8 @@ import { TierBadge } from "@/components/vault/tier-badge";
 import { useCart } from "@/components/cart/cart-context";
 import { placeBid, type PlaceBidState } from "@/actions/bids";
 import type { Condition, ListingType, SellerTier } from "@prisma/client";
+import { formatINR } from "@/lib/money";
+import { openingBidFloor } from "@/lib/business/fees";
 
 export type PdpListing = {
   id: string;
@@ -87,7 +89,7 @@ function ListingMeta({ listing }: { listing: PdpListing }) {
   return (
     <div className="flex flex-1 items-center gap-3">
       <div>
-        <p className="font-mono text-sm font-bold text-acid">₹{listing.price.toLocaleString("en-IN")}</p>
+        <p className="font-mono text-sm font-bold text-acid">{formatINR(listing.price)}</p>
         <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           {listing.condition.replace(/_/g, " ")}
           {listing.size ? ` · ${listing.size}` : ""}
@@ -153,7 +155,7 @@ function AuctionListingRow({ listing, productSlug }: { listing: PdpListing; prod
   const [open, setOpen] = useState(false);
   const initialState: PlaceBidState = {};
   const [state, formAction, pending] = useActionState(placeBid, initialState);
-  const topBid = listing.bids[0]?.amount ?? Math.round(listing.price * 0.8);
+  const topBid = listing.bids[0]?.amount ?? openingBidFloor(listing.price);
   // Approximate "time remaining" display only — recomputed on natural re-renders,
   // not used as a source of truth for any state or effect dependency.
   // eslint-disable-next-line react-hooks/purity
@@ -186,8 +188,9 @@ function AuctionListingRow({ listing, productSlug }: { listing: PdpListing; prod
           <Input
             type="number"
             name="amount"
-            min={topBid + 1}
-            placeholder={`> ₹${topBid.toLocaleString("en-IN")}`}
+            // Rupees: the smallest whole-rupee bid above the top bid (paise).
+            min={Math.floor(topBid / 100) + 1}
+            placeholder={`> ${formatINR(topBid)}`}
             required
             className="h-9 w-40"
           />

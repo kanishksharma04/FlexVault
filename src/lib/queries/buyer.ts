@@ -50,14 +50,15 @@ export async function getBuyerPortfolio(userId: string) {
     const product = order.listing.product;
     const costBasis = order.price;
     const currentPrice = product.priceHistory[0]?.price ?? product.listings[0]?.price ?? costBasis;
-    const pnlAbs = Math.round((currentPrice - costBasis) * 100) / 100;
+    // All amounts are integer paise, so sums and differences stay exact.
+    const pnlAbs = currentPrice - costBasis;
     const pnlPercent = costBasis === 0 ? 0 : Math.round((pnlAbs / costBasis) * 1000) / 10;
     return { orderId: order.id, product, purchasedAt: order.createdAt, costBasis, currentPrice, pnlAbs, pnlPercent };
   });
 
-  const totalInvested = Math.round(holdings.reduce((sum, h) => sum + h.costBasis, 0) * 100) / 100;
-  const totalCurrentValue = Math.round(holdings.reduce((sum, h) => sum + h.currentPrice, 0) * 100) / 100;
-  const totalPnlAbs = Math.round((totalCurrentValue - totalInvested) * 100) / 100;
+  const totalInvested = holdings.reduce((sum, h) => sum + h.costBasis, 0);
+  const totalCurrentValue = holdings.reduce((sum, h) => sum + h.currentPrice, 0);
+  const totalPnlAbs = totalCurrentValue - totalInvested;
   const totalPnlPercent = totalInvested === 0 ? 0 : Math.round((totalPnlAbs / totalInvested) * 1000) / 10;
 
   return { holdings, totalInvested, totalCurrentValue, totalPnlAbs, totalPnlPercent };

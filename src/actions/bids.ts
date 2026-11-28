@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 import { outbidEmail } from "@/lib/email-templates";
+import { openingBidFloor } from "@/lib/business/fees";
+import { formatINR, isPositivePaise, toPaise } from "@/lib/money";
 
 export type PlaceBidState = {
   error?: string;
@@ -23,10 +25,11 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
   if (limitError) return { error: limitError };
 
   const listingId = String(formData.get("listingId") ?? "");
-  const amount = Number(formData.get("amount"));
+  // The form takes rupees; everything past this point is integer paise.
+  const amount = toPaise(Number(formData.get("amount")));
   const productSlug = String(formData.get("productSlug") ?? "");
 
-  if (!listingId || !Number.isFinite(amount) || amount <= 0) {
+  if (!listingId || !isPositivePaise(amount)) {
     return { error: "Enter a valid bid amount." };
   }
 
@@ -65,9 +68,9 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
         }
 
         const previousTop = listing.bids[0] ?? null;
-        const currentTop = previousTop?.amount ?? listing.price * 0.8;
+        const currentTop = previousTop?.amount ?? openingBidFloor(listing.price);
         if (amount <= currentTop) {
-          return { success: false, error: `Bid must be higher than ₹${currentTop.toLocaleString("en-IN")}.` };
+          return { success: false, error: `Bid must be higher than ${formatINR(currentTop)}.` };
         }
 
         await tx.bid.updateMany({

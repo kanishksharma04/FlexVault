@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TierBadge } from "@/components/vault/tier-badge";
 import { reviewAuthentication } from "@/actions/authentication";
 import type { SellerTier } from "@prisma/client";
+import { formatINR } from "@/lib/money";
 
 export type AuthQueueEntry = {
   id: string;
@@ -61,7 +62,7 @@ export function AuthQueueCard({ entry }: { entry: AuthQueueEntry }) {
           </p>
           <p className="font-display text-lg tracking-wide">{entry.listing.product.name}</p>
           <p className="font-mono text-xs text-muted-foreground">
-            ₹{entry.listing.price.toLocaleString("en-IN")} · {entry.listing.condition.replace(/_/g, " ")}
+            {formatINR(entry.listing.price)} · {entry.listing.condition.replace(/_/g, " ")}
           </p>
         </div>
         <div className="flex items-center gap-2">

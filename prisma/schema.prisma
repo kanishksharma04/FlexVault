@@ -219,7 +219,7 @@ model Listing {
   id              String        @id @default(cuid())
   sellerId        String
   productId       String
-  price           Float
+  price           Int // paise
   condition       Condition     @default(NEW)
   listingType     ListingType   @default(FIXED)
   status          ListingStatus @default(PENDING_AUTH)
@@ -281,7 +281,7 @@ model Bid {
   id        String    @id @default(cuid())
   listingId String
   bidderId  String
-  amount    Float
+  amount    Int // paise
   status    BidStatus @default(ACTIVE)
   createdAt DateTime  @default(now())
 
@@ -296,10 +296,10 @@ model Order {
   id             String      @id @default(cuid())
   buyerId        String
   listingId      String
-  price          Float
+  price          Int // paise
   commissionRate Float       @default(0.1)
   insuranceOpted Boolean     @default(false)
-  insuranceFee   Float       @default(0)
+  insuranceFee   Int         @default(0) // paise
   addressId      String?
   status         OrderStatus @default(PLACED)
   trackingEvents Json[]      @default([])
@@ -369,7 +369,7 @@ model TrendWeightConfig {
 model PricePoint {
   id         String   @id @default(cuid())
   productId  String
-  price      Float
+  price      Int // paise
   recordedAt DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)

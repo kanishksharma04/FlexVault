@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
+import { isPositivePaise } from "@/lib/money";
 
 async function assertOwnsListing(listingId: string) {
   const user = await getCurrentUser();
@@ -14,11 +15,12 @@ async function assertOwnsListing(listingId: string) {
   return { user, listing };
 }
 
+/** `data.price` is integer paise (callers convert the rupees a seller types with toPaise). */
 export async function updateListing(listingId: string, data: { price?: number; quantity?: number }) {
   const { listing } = await assertOwnsListing(listingId);
   if (!listing) return { error: "Not authorized to edit this listing." };
 
-  if (data.price !== undefined && (!Number.isFinite(data.price) || data.price <= 0)) {
+  if (data.price !== undefined && !isPositivePaise(data.price)) {
     return { error: "Enter a valid price." };
   }
   if (

@@ -10,6 +10,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { updateOrderStatus, resolveDispute } from "@/actions/admin-orders";
 import type { OrderStatus } from "@prisma/client";
+import { formatINR } from "@/lib/money";
 
 const STATUSES: OrderStatus[] = ["PLACED", "AUTHENTICATED", "SHIPPED", "DELIVERED", "DISPUTED", "RETURNED", "CANCELLED"];
 
@@ -51,7 +52,7 @@ export function OrdersTable({ orders }: { orders: AdminOrderRow[] }) {
                 <TableCell className="line-clamp-1 max-w-48 text-sm">{o.listing.product.name}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{o.buyer.name}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{o.listing.seller.name}</TableCell>
-                <TableCell className="font-mono text-sm">₹{o.price.toLocaleString("en-IN")}</TableCell>
+                <TableCell className="font-mono text-sm">{formatINR(o.price)}</TableCell>
                 <TableCell>
                   <Select
                     defaultValue={o.status}

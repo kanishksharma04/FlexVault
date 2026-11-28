@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/vault/empty-state";
 import { TierBadge } from "@/components/vault/tier-badge";
 import { AuthBadge } from "@/components/vault/auth-badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +45,9 @@ export default async function BuyerOrdersPage() {
                 </div>
               </div>
               <div className="text-right">
-                <p className="font-mono text-lg font-bold text-acid">₹{order.price.toLocaleString("en-IN")}</p>
+                <p className="font-mono text-lg font-bold text-acid">{formatINR(order.price)}</p>
                 <p className="font-mono text-[10px] text-muted-foreground">
-                  {order.insuranceOpted ? `+₹${order.insuranceFee.toLocaleString("en-IN")} insured` : "No insurance"}
+                  {order.insuranceOpted ? `+${formatINR(order.insuranceFee)} insured` : "No insurance"}
                 </p>
                 <p className="font-mono text-[10px] text-muted-foreground">
                   {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}

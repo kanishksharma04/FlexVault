@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
+import { formatINR } from "@/lib/money";
 
 type Suggestion = { low: number; mid: number; high: number; basis: string; trendScore: number };
 
@@ -28,9 +29,9 @@ export function PriceSuggestion({ productId }: { productId: string }) {
         <span className="font-mono text-xs uppercase tracking-widest">AI-Suggested Price</span>
       </div>
       <div className="flex items-baseline gap-3">
-        <span className="font-mono text-2xl font-bold text-acid">₹{data.mid.toLocaleString("en-IN")}</span>
+        <span className="font-mono text-2xl font-bold text-acid">{formatINR(data.mid)}</span>
         <span className="font-mono text-xs text-muted-foreground">
-          Range ₹{data.low.toLocaleString("en-IN")} – ₹{data.high.toLocaleString("en-IN")}
+          Range {formatINR(data.low)} – {formatINR(data.high)}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">{data.basis}</p>

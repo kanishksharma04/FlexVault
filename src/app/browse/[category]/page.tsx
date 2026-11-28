@@ -15,6 +15,7 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from "@/components/ui/pagination";
+import { MAX_PAISE, toPaise } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,11 @@ function pageHref(sp: Record<string, string | string[] | undefined>, page: numbe
   return `?${params.toString()}`;
 }
 
+function rupeesToPaise(rupees: number | undefined): number | undefined {
+  // Clamped so an absurd URL value can't overflow the INTEGER price column.
+  return rupees === undefined ? undefined : Math.min(toPaise(rupees), MAX_PAISE);
+}
+
 export default async function BrowseCategoryPage({ params, searchParams }: Props) {
   const { category: categorySlug } = await params;
   const sp = await searchParams;
@@ -55,8 +61,9 @@ export default async function BrowseCategoryPage({ params, searchParams }: Props
     brands: toArray(sp.brand),
     sizes: toArray(sp.size),
     conditions: toArray(sp.condition) as Condition[],
-    minPrice: toPositiveNumber(sp.minPrice),
-    maxPrice: toPositiveNumber(sp.maxPrice),
+    // ?minPrice/?maxPrice are rupees in the URL; listings store paise.
+    minPrice: rupeesToPaise(toPositiveNumber(sp.minPrice)),
+    maxPrice: rupeesToPaise(toPositiveNumber(sp.maxPrice)),
     sort: (sp.sort as "trending" | "price_asc" | "price_desc" | "newest") ?? "trending",
     page: toPositiveNumber(sp.page) ?? 1,
   };

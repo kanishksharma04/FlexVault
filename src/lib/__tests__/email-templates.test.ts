@@ -100,4 +100,17 @@ describe("email templates", () => {
     expect(html).toContain("Air Jordan 1 Retro");
     expect(html).toContain("Stitching checks out");
   });
+
+  it("formats amounts given in paise", () => {
+    const { html } = orderConfirmationEmail({
+      buyerName: "Asha",
+      items: [{ productName: "Dunk", price: 1_299_900 }],
+      total: 1_319_399,
+    });
+    const outbid = outbidEmail({ bidderName: "Asha", productName: "Dunk", newTopBid: 640_050, productSlug: "dunk" });
+
+    expect(html).toContain("₹12,999<");
+    expect(html).toContain("₹13,193.99<");
+    expect(outbid.html).toContain("₹6,400.5");
+  });
 });

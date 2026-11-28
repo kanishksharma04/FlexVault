@@ -5,6 +5,7 @@ import { getSellerOrders } from "@/lib/queries/seller";
 import { EmptyState } from "@/components/vault/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function SellerOrdersPage() {
               </div>
             </TableCell>
             <TableCell className="text-sm text-muted-foreground">{o.buyer.name}</TableCell>
-            <TableCell className="font-mono text-acid">₹{o.price.toLocaleString("en-IN")}</TableCell>
+            <TableCell className="font-mono text-acid">{formatINR(o.price)}</TableCell>
             <TableCell>
               <Badge variant="outline">{o.status}</Badge>
             </TableCell>

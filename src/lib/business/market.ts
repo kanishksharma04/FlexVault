@@ -1,3 +1,4 @@
+/** `price` is integer paise. */
 export type PricePointInput = { price: number; recordedAt: Date };
 
 export type PriceMovement = {
@@ -15,7 +16,7 @@ export function priceMovement(history: PricePointInput[]): PriceMovement | null 
   if (history.length < 2) return null;
   const first = history[0].price;
   const latest = history[history.length - 1].price;
-  const changeAbs = Math.round((latest - first) * 100) / 100;
+  const changeAbs = latest - first; // whole paise
   const changePercent = first === 0 ? 0 : Math.round((changeAbs / first) * 1000) / 10;
   return { price: latest, changeAbs, changePercent, rising: changeAbs >= 0 };
 }

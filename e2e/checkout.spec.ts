@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
 import { BUYER, CHECKOUT_FIXTURE } from "./fixtures";
-import { INSURANCE_RATE } from "../src/lib/business/constants";
+import { insuranceFee as insuranceFeeFor } from "../src/lib/business/fees";
+import { formatINR } from "../src/lib/money";
 
 const SHIPPING = {
   fullName: "Aditya Sharma",
@@ -50,9 +51,9 @@ test.describe.serial("Checkout", () => {
 
     await page.getByRole("button", { name: "Review Order" }).click();
 
-    const insuranceFee = Math.round(CHECKOUT_FIXTURE.price * INSURANCE_RATE);
+    const insuranceFee = insuranceFeeFor(CHECKOUT_FIXTURE.price);
     const total = CHECKOUT_FIXTURE.price + insuranceFee;
-    await expect(page.getByRole("button", { name: `Place Order — ₹${total.toLocaleString("en-IN")}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Place Order — ${formatINR(total)}` })).toBeVisible();
 
     await page.getByRole("button", { name: /Place Order/ }).click();
 
@@ -64,6 +65,6 @@ test.describe.serial("Checkout", () => {
     await expect(page).toHaveURL(/\/dashboard\/buyer\/orders$/);
     // exact: the "… added to your vault cart." toast can still be on screen.
     await expect(page.getByText(CHECKOUT_FIXTURE.productName, { exact: true })).toBeVisible();
-    await expect(page.getByText(`₹${CHECKOUT_FIXTURE.price.toLocaleString("en-IN")}`)).toBeVisible();
+    await expect(page.getByText(formatINR(CHECKOUT_FIXTURE.price))).toBeVisible();
   });
 });

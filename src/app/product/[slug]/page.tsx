@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { trendReasonSummary } from "@/lib/business/trend";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { fromPaise } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,8 @@ const CONDITION_SCHEMA: Record<string, string> = {
 function buildProductJsonLd(product: NonNullable<Awaited<ReturnType<typeof getProductBySlug>>>) {
   const url = `${SITE_URL}/product/${product.slug}`;
   const images = product.images.filter((src) => src.startsWith("http"));
-  const prices = product.listings.map((l) => l.price);
+  // schema.org prices are plain rupee amounts, not paise.
+  const prices = product.listings.map((l) => fromPaise(l.price));
 
   const offers =
     product.listings.length === 0
@@ -38,7 +40,7 @@ function buildProductJsonLd(product: NonNullable<Awaited<ReturnType<typeof getPr
       : product.listings.length === 1
         ? {
             "@type": "Offer",
-            price: product.listings[0].price,
+            price: fromPaise(product.listings[0].price),
             priceCurrency: "INR",
             availability: "https://schema.org/InStock",
             itemCondition: CONDITION_SCHEMA[product.listings[0].condition],

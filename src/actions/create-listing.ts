@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { Condition, ListingType } from "@prisma/client";
+import { isPositivePaise, toPaise } from "@/lib/money";
 
 export type CreateListingState = {
   error?: string;
@@ -16,7 +17,8 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
   if (!seller) return { error: "You must be logged in as a seller to list an item." };
 
   const productId = String(formData.get("productId") ?? "");
-  const price = Number(formData.get("price"));
+  // The sell form takes rupees; the listing stores integer paise.
+  const price = toPaise(Number(formData.get("price")));
   const quantity = Number(formData.get("quantity") ?? 1);
   const conditionInput = String(formData.get("condition") ?? "NEW");
   const listingTypeInput = String(formData.get("listingType") ?? "FIXED");
@@ -24,7 +26,7 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
   const photos = formData.getAll("photoUrl").map(String).filter(Boolean);
 
   if (!productId) return { error: "Select a product to list." };
-  if (!Number.isFinite(price) || price <= 0) return { error: "Enter a valid price." };
+  if (!isPositivePaise(price)) return { error: "Enter a valid price." };
   if (photos.length === 0) return { error: "Upload at least one inspection photo." };
   if (!(Object.values(Condition) as string[]).includes(conditionInput)) {
     return { error: "Select a valid condition." };

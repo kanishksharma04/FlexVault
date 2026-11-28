@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useCart } from "./cart-context";
+import { formatINR } from "@/lib/money";
 
 export function CartDrawer() {
   const { items, isOpen, close, removeItem, subtotal } = useCart();
@@ -56,7 +57,7 @@ export function CartDrawer() {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-sm font-bold text-acid">
-                          ₹{item.price.toLocaleString("en-IN")}
+                          {formatINR(item.price)}
                         </span>
                         <button
                           onClick={() => removeItem(item.listingId)}
@@ -78,7 +79,7 @@ export function CartDrawer() {
           <div className="border-t border-border px-5 py-4">
             <div className="mb-3 flex items-center justify-between font-mono text-sm">
               <span className="text-muted-foreground">Subtotal</span>
-              <span className="font-bold">₹{subtotal.toLocaleString("en-IN")}</span>
+              <span className="font-bold">{formatINR(subtotal)}</span>
             </div>
             <Button asChild size="lg" className="w-full" onClick={close}>
               <Link href="/checkout">Checkout</Link>

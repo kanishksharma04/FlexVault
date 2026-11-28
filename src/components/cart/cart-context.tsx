@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
+import { toPaise } from "@/lib/money";
 
 export type CartItem = {
   listingId: string;
   productName: string;
   brand: string;
   image: string;
-  price: number;
+  price: number; // paise
   size?: string | null;
   condition: string;
   sellerName: string;
@@ -27,7 +28,20 @@ type CartContextValue = {
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
-const STORAGE_KEY = "flexvault:cart";
+// v2: prices are integer paise. Carts saved under the old key held rupees and
+// are converted once on load.
+const STORAGE_KEY = "flexvault:cart:v2";
+const LEGACY_RUPEE_STORAGE_KEY = "flexvault:cart";
+
+function readStoredCart(): CartItem[] | null {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw);
+
+  const legacy = localStorage.getItem(LEGACY_RUPEE_STORAGE_KEY);
+  if (!legacy) return null;
+  localStorage.removeItem(LEGACY_RUPEE_STORAGE_KEY);
+  return (JSON.parse(legacy) as CartItem[]).map((item) => ({ ...item, price: toPaise(item.price) }));
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -37,10 +51,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const stored = readStoredCart();
       // Syncing from localStorage (an external system) can only happen after mount.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (raw) setItems(JSON.parse(raw));
+      if (stored) setItems(stored);
     } catch {
       // ignore corrupt cart storage
     } finally {

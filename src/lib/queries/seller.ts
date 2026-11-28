@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { netPayout } from "@/lib/business/fees";
 
 export async function getSellerListings(sellerId: string) {
   return db.listing.findMany({
@@ -31,9 +32,10 @@ export async function getSellerStats(sellerId: string) {
 
   const totalSales = orders.length;
   const grossRevenue = orders.reduce((sum, o) => sum + o.price, 0);
-  const netPayout = orders.reduce((sum, o) => sum + o.price * (1 - o.commissionRate), 0);
+  // Integer paise; each order's payout is rounded to whole paise.
+  const totalNetPayout = orders.reduce((sum, o) => sum + netPayout(o.price, o.commissionRate), 0);
 
-  return { activeListings, pendingAuth, totalListings: listings, totalSales, grossRevenue, netPayout };
+  return { activeListings, pendingAuth, totalListings: listings, totalSales, grossRevenue, netPayout: totalNetPayout };
 }
 
 export async function getSellerSalesByDay(sellerId: string, days = 14) {

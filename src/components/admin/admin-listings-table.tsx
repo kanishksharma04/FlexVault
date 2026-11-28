@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { updateListing, archiveListing } from "@/actions/listings";
 import type { Condition, ListingStatus, ListingType } from "@prisma/client";
+import { formatINR, fromPaise, toPaise } from "@/lib/money";
 
 export type AdminListingRow = {
   id: string;
@@ -60,7 +61,7 @@ export function AdminListingsTable({ listings }: { listings: AdminListingRow[] }
                 </div>
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">{l.seller.name}</TableCell>
-              <TableCell className="font-mono text-acid">₹{l.price.toLocaleString("en-IN")}</TableCell>
+              <TableCell className="font-mono text-acid">{formatINR(l.price)}</TableCell>
               <TableCell className="font-mono text-xs">{l.listingType}</TableCell>
               <TableCell><Badge variant={STATUS_VARIANT[l.status]}>{l.status.replace(/_/g, " ")}</Badge></TableCell>
               <TableCell className="text-right">
@@ -87,7 +88,7 @@ export function AdminListingsTable({ listings }: { listings: AdminListingRow[] }
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
                 startTransition(async () => {
-                  await updateListing(editing.id, { price: Number(fd.get("price")), quantity: Number(fd.get("quantity")) });
+                  await updateListing(editing.id, { price: toPaise(Number(fd.get("price"))), quantity: Number(fd.get("quantity")) });
                   toast.success("Listing updated.");
                   setEditing(null);
                 });
@@ -96,7 +97,7 @@ export function AdminListingsTable({ listings }: { listings: AdminListingRow[] }
             >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="admin-price">Price (₹)</Label>
-                <Input id="admin-price" name="price" type="number" defaultValue={editing.price} min={1} required />
+                <Input id="admin-price" name="price" type="number" defaultValue={fromPaise(editing.price)} min={1} step="0.01" required />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="admin-qty">Quantity</Label>

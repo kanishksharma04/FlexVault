@@ -6,6 +6,7 @@ import { getBuyerStats, getBuyerOrders } from "@/lib/queries/buyer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { OrderStatusTracker } from "@/components/dashboard/order-status-tracker";
+import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function BuyerOverviewPage() {
                     <div>
                       <p className="line-clamp-1 text-sm font-semibold">{order.listing.product.name}</p>
                       <p className="font-mono text-xs text-muted-foreground">
-                        ₹{order.price.toLocaleString("en-IN")}
+                        {formatINR(order.price)}
                       </p>
                     </div>
                   </div>

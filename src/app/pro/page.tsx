@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { Button } from "@/components/ui/button";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
+import { formatINR, toPaise } from "@/lib/money";
 
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,
@@ -18,7 +19,7 @@ export default async function ProPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center sm:px-6">
       <Crown className="mx-auto size-8 text-gold" />
-      <SectionHeading eyebrow="Membership" title="FLEX VAULT PRO" description={`₹${PRO_MEMBERSHIP_PRICE_INR}/month for buyers and sellers who move fast.`} align="center" className="mx-auto mt-3" />
+      <SectionHeading eyebrow="Membership" title="FLEX VAULT PRO" description={`${formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month for buyers and sellers who move fast.`} align="center" className="mx-auto mt-3" />
 
       <ul className="mx-auto mt-8 flex max-w-xs flex-col gap-2 text-left">
         {PERKS.map((perk) => (

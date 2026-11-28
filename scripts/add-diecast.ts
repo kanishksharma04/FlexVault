@@ -1,5 +1,6 @@
 import { ListingType, ListingStatus, AuthDecision, Condition } from "@prisma/client";
 import { db } from "./lib/db";
+import { toPaise } from "../src/lib/money";
 import { PRODUCT_IMAGE_OVERRIDES } from "../src/lib/product-images";
 import { calcTrendScore, trendReasonSummary } from "../src/lib/business/trend";
 import { generateCertificateHash } from "../src/lib/business/certificate";
@@ -89,7 +90,7 @@ async function main() {
     const numListings = randInt(2, 4);
     for (let i = 0; i < numListings; i++) {
       const seller = pick(sellers);
-      const price = randInt(item.priceRange[0], item.priceRange[1]);
+      const price = toPaise(randInt(item.priceRange[0], item.priceRange[1])); // priceRange is rupees
       const status = i === 0 ? ListingStatus.ACTIVE : pick([ListingStatus.ACTIVE, ListingStatus.SOLD, ListingStatus.PENDING_AUTH]);
 
       const listing = await db.listing.create({

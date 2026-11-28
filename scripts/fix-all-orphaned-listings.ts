@@ -1,5 +1,6 @@
 import { ListingType, ListingStatus, AuthDecision, Condition } from "@prisma/client";
 import { db } from "./lib/db";
+import { formatINR, toPaise } from "../src/lib/money";
 import { generateCertificateHash } from "../src/lib/business/certificate";
 
 
@@ -33,8 +34,8 @@ async function main() {
   console.log(`Found ${orphans.length} product(s) with no active listing.`);
 
   for (const product of orphans) {
-    const prices = product.listings.map((l) => l.price);
-    const [min, max] = prices.length > 0 ? [Math.min(...prices) * 0.92, Math.max(...prices) * 1.08] : [5000, 8000];
+    const prices = product.listings.map((l) => l.price); // paise
+    const [min, max] = prices.length > 0 ? [Math.min(...prices) * 0.92, Math.max(...prices) * 1.08] : [toPaise(5000), toPaise(8000)];
 
     const seller = pick(sellers);
     const price = randInt(Math.round(min), Math.round(max));
@@ -64,7 +65,7 @@ async function main() {
       },
     });
 
-    console.log(`[${product.category.name}] Added active listing for ${product.name} at ₹${price}.`);
+    console.log(`[${product.category.name}] Added active listing for ${product.name} at ${formatINR(price)}.`);
   }
 }
 
