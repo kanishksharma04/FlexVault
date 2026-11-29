@@ -64,6 +64,11 @@ enum BidStatus {
   RETRACTED
 }
 
+enum PayoutStatus {
+  PENDING
+  PAID
+}
+
 enum DisputeStatus {
   OPEN
   UNDER_REVIEW
@@ -109,6 +114,7 @@ model User {
   orders             Order[]                @relation("BuyerOrders")
   bids               Bid[]
   reviews            Review[]               @relation("ReviewRaisedBy")
+  payouts            Payout[]               @relation("SellerPayouts")
   authenticatedItems AuthenticationRecord[] @relation("AuthenticatorRecords")
   watchlist          WatchlistItem[]
   blogPosts          BlogPost[]
@@ -311,6 +317,7 @@ model Order {
   listing Listing  @relation(fields: [listingId], references: [id])
   address Address? @relation(fields: [addressId], references: [id])
   reviews Review[]
+  payout  Payout?
 
   @@index([buyerId])
   @@index([listingId])
@@ -332,6 +339,25 @@ model Review {
   raisedBy User  @relation("ReviewRaisedBy", fields: [raisedById], references: [id])
 
   @@index([orderId])
+  @@index([status])
+}
+
+/// What the seller is owed for one delivered order: the price minus the
+/// commission, due SELLER_TIER_PAYOUT_DAYS after delivery.
+model Payout {
+  id        String       @id @default(cuid())
+  orderId   String       @unique
+  sellerId  String
+  amount    Int // paise
+  status    PayoutStatus @default(PENDING)
+  dueAt     DateTime
+  paidAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller User  @relation("SellerPayouts", fields: [sellerId], references: [id])
+
+  @@index([sellerId])
   @@index([status])
 }
 

@@ -22,6 +22,24 @@ export async function getSellerOrders(sellerId: string) {
   });
 }
 
+/** The seller's recorded payouts, newest first. Each comes from one delivered order. */
+export async function getSellerPayouts(sellerId: string) {
+  return db.payout.findMany({
+    where: { sellerId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      order: {
+        select: {
+          price: true,
+          commissionRate: true,
+          status: true,
+          listing: { select: { product: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+}
+
 export async function getSellerStats(sellerId: string) {
   const [activeListings, pendingAuth, orders, listings] = await Promise.all([
     db.listing.count({ where: { sellerId, status: "ACTIVE", archivedAt: null } }),

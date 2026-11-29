@@ -4,11 +4,31 @@ import { mockProductImages } from "../src/lib/mock-image";
 import { PRODUCT_IMAGE_OVERRIDES } from "../src/lib/product-images";
 import { calcTrendScore, trendReasonSummary } from "../src/lib/business/trend";
 import { generateCertificateHash } from "../src/lib/business/certificate";
-import { SELLER_TIER_COMMISSION } from "../src/lib/business/constants";
-import { insuranceFee as insuranceFeeFor, isInsurable, openingBidFloor } from "../src/lib/business/fees";
+import { SELLER_TIER_COMMISSION, SELLER_TIER_PAYOUT_DAYS } from "../src/lib/business/constants";
+import { insuranceFee as insuranceFeeFor, isInsurable, netPayout, openingBidFloor } from "../src/lib/business/fees";
 import { toPaise } from "../src/lib/money";
 
 const db = new PrismaClient();
+
+/**
+ * The payout a delivered order would have produced: due after the seller's
+ * tier payout period, and marked paid once that date has passed so the demo
+ * has both paid and pending payouts.
+ */
+async function seedPayout(order: { id: string; price: number; commissionRate: number }, seller: { id: string; sellerTier: SellerTier }, deliveredAt: Date) {
+  const dueAt = new Date(deliveredAt.getTime() + SELLER_TIER_PAYOUT_DAYS[seller.sellerTier] * 86_400_000);
+  const paid = dueAt.getTime() < Date.now();
+  await db.payout.create({
+    data: {
+      orderId: order.id,
+      sellerId: seller.id,
+      amount: netPayout(order.price, order.commissionRate),
+      status: paid ? "PAID" : "PENDING",
+      dueAt,
+      paidAt: paid ? dueAt : null,
+    },
+  });
+}
 
 // ── small deterministic-ish RNG helpers ─────────────────────────────────
 function randInt(min: number, max: number) {
@@ -416,6 +436,10 @@ async function main() {
           },
         });
 
+        if (orderStatus === OrderStatus.DELIVERED) {
+          await seedPayout(order, seller, new Date(placedAt.getTime() + 4 * 86_400_000));
+        }
+
         if (orderStatus === OrderStatus.DISPUTED) {
           await db.review.create({
             data: {
@@ -473,7 +497,7 @@ async function main() {
       where: { status: ListingStatus.SOLD, orders: { none: {} } },
     });
     if (soldListing) {
-      await db.order.create({
+      const deliveredOrder = await db.order.create({
         data: {
           buyerId: buyer.id,
           listingId: soldListing.id,
@@ -489,6 +513,8 @@ async function main() {
           createdAt: new Date(Date.now() - 10 * 86_400_000),
         },
       });
+      const soldBy = await db.user.findUniqueOrThrow({ where: { id: soldListing.sellerId }, select: { id: true, sellerTier: true } });
+      await seedPayout(deliveredOrder, soldBy, new Date(Date.now() - 5 * 86_400_000));
     }
   }
 

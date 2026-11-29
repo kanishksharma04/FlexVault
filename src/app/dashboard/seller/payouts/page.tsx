@@ -1,27 +1,37 @@
 import { Wallet } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getSellerOrders } from "@/lib/queries/seller";
+import { getSellerPayouts } from "@/lib/queries/seller";
 import { EmptyState } from "@/components/vault/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
-import { commissionAmount, netPayout } from "@/lib/business/fees";
+import { commissionAmount } from "@/lib/business/fees";
 import { formatINR } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
+
+function formatDate(date: Date) {
+  return new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export default async function SellerPayoutsPage() {
   const session = await auth();
   if (!session?.user) return null;
 
-  const [orders, user] = await Promise.all([
-    getSellerOrders(session.user.id),
-    db.user.findUnique({ where: { id: session.user.id } }),
+  const [payouts, user] = await Promise.all([
+    getSellerPayouts(session.user.id),
+    db.user.findUnique({ where: { id: session.user.id }, select: { sellerTier: true } }),
   ]);
 
-  if (orders.length === 0) {
-    return <EmptyState icon={Wallet} title="NO PAYOUTS YET" description="Payouts are issued after delivery is confirmed." />;
+  if (payouts.length === 0) {
+    return (
+      <EmptyState
+        icon={Wallet}
+        title="NO PAYOUTS YET"
+        description="A payout is created when the buyer confirms delivery."
+      />
+    );
   }
 
   const payoutDays = user ? SELLER_TIER_PAYOUT_DAYS[user.sellerTier] : 7;
@@ -29,7 +39,8 @@ export default async function SellerPayoutsPage() {
   return (
     <div className="flex flex-col gap-4">
       <p className="font-mono text-xs text-muted-foreground">
-        Your tier pays out within {payoutDays} day{payoutDays === 1 ? "" : "s"} of delivery confirmation.
+        Your tier pays out within {payoutDays} day{payoutDays === 1 ? "" : "s"} of delivery confirmation. Payouts
+        on disputed orders are on hold until the dispute is resolved.
       </p>
       <Table>
         <TableHeader>
@@ -42,22 +53,26 @@ export default async function SellerPayoutsPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {orders.map((o) => {
-            const commission = commissionAmount(o.price, o.commissionRate);
-            const net = netPayout(o.price, o.commissionRate);
-            const paid = o.status === "DELIVERED";
+          {payouts.map((p) => {
+            const onHold = p.status === "PENDING" && p.order.status !== "DELIVERED";
             return (
-              <TableRow key={o.id}>
-                <TableCell className="line-clamp-1 max-w-48 text-sm">{o.listing.product.name}</TableCell>
-                <TableCell className="font-mono text-sm">{formatINR(o.price)}</TableCell>
+              <TableRow key={p.id}>
+                <TableCell className="line-clamp-1 max-w-48 text-sm">{p.order.listing.product.name}</TableCell>
+                <TableCell className="font-mono text-sm">{formatINR(p.order.price)}</TableCell>
                 <TableCell className="font-mono text-sm text-muted-foreground">
-                  -{formatINR(commission, { wholeRupees: true })} ({(o.commissionRate * 100).toFixed(1)}%)
+                  -{formatINR(commissionAmount(p.order.price, p.order.commissionRate))} (
+                  {(p.order.commissionRate * 100).toFixed(1)}%)
                 </TableCell>
-                <TableCell className="font-mono text-sm font-bold text-acid">
-                  {formatINR(net, { wholeRupees: true })}
-                </TableCell>
+                <TableCell className="font-mono text-sm font-bold text-acid">{formatINR(p.amount)}</TableCell>
                 <TableCell>
-                  <Badge variant={paid ? "acid" : "outline"}>{paid ? "Paid" : "Pending"}</Badge>
+                  <div className="flex flex-col gap-0.5">
+                    <Badge variant={p.status === "PAID" ? "acid" : onHold ? "hype" : "outline"} className="self-start">
+                      {p.status === "PAID" ? "Paid" : onHold ? "On hold" : "Pending"}
+                    </Badge>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {p.status === "PAID" && p.paidAt ? `Paid ${formatDate(p.paidAt)}` : `Due ${formatDate(p.dueAt)}`}
+                    </span>
+                  </div>
                 </TableCell>
               </TableRow>
             );

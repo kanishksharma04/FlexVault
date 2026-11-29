@@ -10,6 +10,7 @@ const ADMIN_ONLY_PAGES = [
   "/dashboard/admin/categories",
   "/dashboard/admin/users",
   "/dashboard/admin/orders",
+  "/dashboard/admin/payouts",
   "/dashboard/admin/drops",
   "/dashboard/admin/trends",
   "/dashboard/admin/blog",

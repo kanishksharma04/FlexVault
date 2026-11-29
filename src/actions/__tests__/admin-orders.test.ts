@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import type { OrderStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
+import { cancelPendingPayout, onOrderDelivered } from "@/lib/business/delivery";
 import { updateOrderStatus, resolveDispute } from "../admin-orders";
 
 const mockAuth = auth as unknown as Mock;
@@ -18,6 +19,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/business/delivery", () => ({ onOrderDelivered: vi.fn(), cancelPendingPayout: vi.fn() }));
 
 const adminToken = {
   user: { id: "admin1", role: "ADMIN" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
@@ -103,6 +105,34 @@ describe("updateOrderStatus", () => {
     });
     expect(mockDb.listing.update).not.toHaveBeenCalled();
     expect(mockDb.listing.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("records the seller's payout when an order is delivered", async () => {
+    mockOrder("SHIPPED");
+    expect(await updateOrderStatus("order1", "DELIVERED")).toEqual({ success: true });
+    expect(onOrderDelivered).toHaveBeenCalledWith(mockDb, "order1");
+    expect(cancelPendingPayout).not.toHaveBeenCalled();
+  });
+
+  it("cancels the unpaid payout when a disputed order is returned", async () => {
+    mockOrder("DISPUTED");
+    expect(await updateOrderStatus("order1", "RETURNED")).toEqual({ success: true });
+    expect(cancelPendingPayout).toHaveBeenCalledWith(mockDb, "order1");
+    expect(onOrderDelivered).not.toHaveBeenCalled();
+  });
+
+  it("touches no payout on other transitions", async () => {
+    mockOrder("AUTHENTICATED");
+    await updateOrderStatus("order1", "SHIPPED");
+    expect(onOrderDelivered).not.toHaveBeenCalled();
+    expect(cancelPendingPayout).not.toHaveBeenCalled();
+  });
+
+  it("records no payout when the order changed in between", async () => {
+    mockOrder("SHIPPED");
+    mockDb.order.updateMany.mockResolvedValue({ count: 0 });
+    await updateOrderStatus("order1", "DELIVERED");
+    expect(onOrderDelivered).not.toHaveBeenCalled();
   });
 
   it("fails cleanly when another admin changed the order first", async () => {
@@ -199,6 +229,8 @@ describe("resolveDispute", () => {
       where: { id: "order1", status: "DISPUTED" },
       data: expect.objectContaining({ status: "RETURNED" }),
     });
+    expect(cancelPendingPayout).toHaveBeenCalledWith(mockDb, "order1");
+    expect(onOrderDelivered).not.toHaveBeenCalled();
   });
 
   it("upholds the seller by marking the order delivered", async () => {
@@ -212,6 +244,9 @@ describe("resolveDispute", () => {
     expect(mockDb.order.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "DELIVERED" }) })
     );
+    // Releases the held payout, or records one if the dispute came before delivery.
+    expect(onOrderDelivered).toHaveBeenCalledWith(mockDb, "order1");
+    expect(cancelPendingPayout).not.toHaveBeenCalled();
   });
 
   it.each([["RESOLVED_BUYER"], ["RESOLVED_SELLER"]])("rejects a dispute already %s", async (status) => {

@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/vault/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/money";
+import { ShipOrderButton } from "@/components/dashboard/ship-order-button";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function SellerOrdersPage() {
           <TableHead>Price</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Date</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -47,6 +49,14 @@ export default async function SellerOrdersPage() {
             </TableCell>
             <TableCell className="font-mono text-xs text-muted-foreground">
               {new Date(o.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+            </TableCell>
+            <TableCell className="text-right">
+              {o.status === "AUTHENTICATED" &&
+                (o.addressId ? (
+                  <ShipOrderButton orderId={o.id} productName={o.listing.product.name} />
+                ) : (
+                  <span className="font-mono text-[11px] text-muted-foreground">Awaiting buyer address</span>
+                ))}
             </TableCell>
           </TableRow>
         ))}

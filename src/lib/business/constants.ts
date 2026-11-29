@@ -14,6 +14,9 @@ export const SELLER_TIER_PAYOUT_DAYS: Record<SellerTier, number> = {
   PLATINUM: 1,
 };
 
+/** A buyer can open a dispute on a delivered order for this many days. */
+export const DISPUTE_WINDOW_DAYS = 7;
+
 export const SELLER_TIER_THRESHOLDS: Record<SellerTier, number> = {
   BRONZE: 0,
   SILVER: 10,

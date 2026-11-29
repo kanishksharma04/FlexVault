@@ -9,6 +9,8 @@ import { AuthBadge } from "@/components/vault/auth-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
 import { OrderAddressForm } from "@/components/dashboard/order-address-form";
+import { BuyerOrderActions } from "@/components/dashboard/buyer-order-actions";
+import { deliveredAt, isDisputable } from "@/lib/business/order-status";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,7 @@ export default async function BuyerOrdersPage() {
   const session = await auth();
   if (!session?.user) return null;
   const orders = await getBuyerOrders(session.user.id);
+  const now = new Date();
 
   if (orders.length === 0) {
     return <EmptyState icon={PackageX} title="NO ORDERS YET" description="Your purchase history will show up here." />;
@@ -59,6 +62,14 @@ export default async function BuyerOrdersPage() {
             {!order.address && (order.status === "PLACED" || order.status === "AUTHENTICATED") && (
               <OrderAddressForm orderId={order.id} />
             )}
+            <BuyerOrderActions
+              orderId={order.id}
+              productName={order.listing.product.name}
+              canConfirm={order.status === "SHIPPED"}
+              canDispute={
+                order.reviews.length === 0 && isDisputable(order.status, deliveredAt(order.trackingEvents), now)
+              }
+            />
           </CardContent>
         </Card>
       ))}

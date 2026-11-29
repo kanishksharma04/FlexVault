@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
-import { canTransition, isOrderStatus } from "@/lib/business/order-status";
+import { canTransition, isOrderStatus, trackingEvent } from "@/lib/business/order-status";
+import { cancelPendingPayout, onOrderDelivered } from "@/lib/business/delivery";
 import type { DisputeStatus, OrderStatus, Prisma } from "@prisma/client";
 
 const OPEN_DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
@@ -11,10 +12,6 @@ const MAX_RESOLUTION_NOTE = 2000;
 
 /** Thrown inside a transaction to roll it back with a message for the admin. */
 class OrderActionError extends Error {}
-
-function trackingEvent(status: OrderStatus, label: string): Prisma.InputJsonValue {
-  return { status, label, at: new Date().toISOString() };
-}
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
@@ -55,6 +52,8 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
       if (count === 0) throw new OrderActionError("This order was changed by someone else. Refresh and try again.");
 
       if (status === "CANCELLED") await returnStock(tx, order.listingId);
+      if (status === "DELIVERED") await onOrderDelivered(tx, orderId);
+      if (status === "RETURNED") await cancelPendingPayout(tx, orderId);
     });
   } catch (err) {
     if (err instanceof OrderActionError) return { error: err.message };
@@ -63,6 +62,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
 
   revalidatePath("/dashboard/admin/orders");
   revalidatePath("/dashboard/admin/listings");
+  revalidatePath("/dashboard/admin/payouts");
   return { success: true };
 }
 
@@ -150,6 +150,11 @@ export async function resolveDispute(reviewId: string, resolution: "RESOLVED_BUY
         },
       });
       if (orderUpdate.count === 0) throw new OrderActionError("Only disputed orders can be resolved.");
+
+      // Seller upheld: the order counts as delivered and the seller gets paid.
+      // Buyer refunded: the seller's unpaid payout is dropped.
+      if (orderStatus === "DELIVERED") await onOrderDelivered(tx, review.orderId);
+      else await cancelPendingPayout(tx, review.orderId);
     });
   } catch (err) {
     if (err instanceof OrderActionError) return { error: err.message };

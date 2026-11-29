@@ -1,4 +1,5 @@
 import type { OrderStatus } from "@prisma/client";
+import { DISPUTE_WINDOW_DAYS } from "./constants";
 
 /**
  * The order lifecycle. Each status lists the statuses an admin may move it to;
@@ -31,4 +32,38 @@ export function nextStatuses(from: OrderStatus): readonly OrderStatus[] {
 
 export function isFinalStatus(status: OrderStatus): boolean {
   return nextStatuses(status).length === 0;
+}
+
+export type TrackingEvent = { status: OrderStatus; label: string; at: string };
+
+/** One entry for an order's trackingEvents timeline. */
+export function trackingEvent(status: OrderStatus, label: string, at: Date = new Date()): TrackingEvent {
+  return { status, label, at: at.toISOString() };
+}
+
+/**
+ * When the order was last delivered, from its DELIVERED tracking events, or
+ * `null` if it never was.
+ */
+export function deliveredAt(trackingEvents: unknown[]): Date | null {
+  let latest: Date | null = null;
+  for (const event of trackingEvents) {
+    if (!event || typeof event !== "object") continue;
+    const { status, at } = event as { status?: unknown; at?: unknown };
+    if (status !== "DELIVERED" || typeof at !== "string") continue;
+    const when = new Date(at);
+    if (!Number.isNaN(when.getTime()) && (!latest || when > latest)) latest = when;
+  }
+  return latest;
+}
+
+/**
+ * Whether the buyer may still dispute an order: any time while SHIPPED, and
+ * for DISPUTE_WINDOW_DAYS after delivery. A delivered order with no recorded
+ * delivery time can't show it's in the window, so it can't be disputed.
+ */
+export function isDisputable(status: OrderStatus, delivered: Date | null, now: Date = new Date()): boolean {
+  if (status === "SHIPPED") return true;
+  if (status !== "DELIVERED" || !delivered) return false;
+  return now.getTime() - delivered.getTime() <= DISPUTE_WINDOW_DAYS * 86_400_000;
 }

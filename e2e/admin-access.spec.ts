@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
 import { ADMIN, AUTHENTICATOR } from "./fixtures";
 
-const ADMIN_ONLY_LINKS = ["Products", "Listings", "Categories", "Users", "Orders", "Drops", "Trend Weights", "Editorial"];
+const ADMIN_ONLY_LINKS = ["Products", "Listings", "Categories", "Users", "Orders", "Payouts", "Drops", "Trend Weights", "Editorial"];
 
 test.describe("Admin area access", () => {
   test("an authenticator sees only the overview and the auth queue", async ({ page }) => {
