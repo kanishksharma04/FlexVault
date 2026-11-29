@@ -116,6 +116,9 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
         },
       });
 
+      // Every sale moves the market price (market page, product charts).
+      await tx.pricePoint.create({ data: { productId: listing.productId, price: listing.price } });
+
       ids.push(order.id);
     }
 

@@ -75,6 +75,7 @@ async function settleInTransaction(tx: Prisma.TransactionClient, listingId: stri
     where: { id: listingId },
     select: {
       id: true,
+      productId: true,
       listingType: true,
       status: true,
       auctionEndsAt: true,
@@ -144,6 +145,11 @@ async function settleInTransaction(tx: Prisma.TransactionClient, listingId: stri
   await tx.listing.update({
     where: { id: listingId },
     data: { status: "SOLD", quantity: Math.max(listing.quantity - 1, 0) },
+  });
+
+  // The sale happened when the auction closed, however late it's settled.
+  await tx.pricePoint.create({
+    data: { productId: listing.productId, price: top.amount, recordedAt: listing.auctionEndsAt },
   });
 
   return {

@@ -10,6 +10,7 @@ const { mockDb } = vi.hoisted(() => ({
     bid: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     address: { findFirst: vi.fn() },
     order: { create: vi.fn() },
+    pricePoint: { create: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -23,6 +24,7 @@ const ENDED = new Date("2026-11-29T03:00:00.000Z");
 function auction(overrides: Partial<{ status: string; listingType: string; auctionEndsAt: Date | null; sellerTier: string; isProMember: boolean }> = {}) {
   return {
     id: "auction1",
+    productId: "product1",
     listingType: overrides.listingType ?? "AUCTION",
     status: overrides.status ?? "ACTIVE",
     auctionEndsAt: overrides.auctionEndsAt === undefined ? ENDED : overrides.auctionEndsAt,
@@ -96,6 +98,10 @@ describe("settleAuction", () => {
       where: { id: "auction1" },
       data: { status: "SOLD", quantity: 0 },
     });
+    // The market records the sale at the winning bid, when the auction closed.
+    expect(mockDb.pricePoint.create).toHaveBeenCalledWith({
+      data: { productId: "product1", price: toPaise(15_000), recordedAt: ENDED },
+    });
   });
 
   it("marks every other live bid LOST", async () => {
@@ -146,6 +152,7 @@ describe("settleAuction", () => {
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "auction1" }, data: { status: "ARCHIVED" } });
     expect(mockDb.order.create).not.toHaveBeenCalled();
     expect(mockDb.bid.update).not.toHaveBeenCalled();
+    expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
@@ -166,6 +173,7 @@ describe("settleAuction", () => {
     expect(mockDb.bid.updateMany).not.toHaveBeenCalled();
     expect(mockDb.order.create).not.toHaveBeenCalled();
     expect(mockDb.listing.update).not.toHaveBeenCalled();
+    expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
   });
 

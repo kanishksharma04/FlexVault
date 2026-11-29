@@ -24,6 +24,9 @@ const { mockDb } = vi.hoisted(() => ({
     order: {
       create: vi.fn(),
     },
+    pricePoint: {
+      create: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -67,6 +70,7 @@ function mockListing(overrides: {
   mockDb.listing.findMany.mockResolvedValue([
     {
       id: "l1",
+      productId: "p1",
       price: overrides.price,
       listingType: overrides.listingType ?? "FIXED",
       sellerId: overrides.sellerId ?? "seller1",
@@ -188,6 +192,35 @@ describe("submitOrder", () => {
 
     expect(result.error).toMatch(/purchased by someone else/i);
     expect(mockDb.order.create).not.toHaveBeenCalled();
+    expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
+  });
+
+  it("records a market price point for every item sold, in the checkout transaction", async () => {
+    signInAs(session);
+    mockListing({ price: toPaise(5000), sellerTier: "BRONZE", isProMember: false });
+    mockDb.listing.findMany.mockResolvedValue([
+      ...(await mockDb.listing.findMany()),
+      {
+        id: "l2",
+        productId: "p2",
+        price: toPaise(12_500),
+        listingType: "FIXED",
+        sellerId: "seller2",
+        seller: { sellerTier: "GOLD", isProMember: false, archivedAt: null },
+        product: { name: "Rolex Submariner", archivedAt: null },
+      },
+    ]);
+    mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => {
+      expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
+      return fn(mockDb);
+    });
+
+    const result = await submitOrder({}, formData({ listingId: ["l1", "l2"], ...SHIPPING_FIELDS }));
+
+    expect(result.success).toBe(true);
+    expect(mockDb.pricePoint.create).toHaveBeenCalledTimes(2);
+    expect(mockDb.pricePoint.create).toHaveBeenCalledWith({ data: { productId: "p1", price: toPaise(5000) } });
+    expect(mockDb.pricePoint.create).toHaveBeenCalledWith({ data: { productId: "p2", price: toPaise(12_500) } });
   });
 
   it("emails an order confirmation to the buyer when the order succeeds", async () => {

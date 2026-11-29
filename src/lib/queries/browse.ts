@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import type { Condition, Prisma } from "@prisma/client";
 import type { ProductCardData } from "@/components/vault/product-card";
+import { dailyCloses } from "@/lib/business/market";
+import { CHART_DAYS, CHART_POINT_LIMIT } from "@/lib/queries/market";
 
 export type SortOption = "trending" | "price_asc" | "price_desc" | "newest";
 
@@ -124,10 +126,12 @@ export async function getProductBySlug(slug: string) {
         },
       },
       trendHistory: { orderBy: { calculatedAt: "asc" }, take: 14 },
-      priceHistory: { orderBy: { recordedAt: "asc" }, take: 30 },
+      priceHistory: { orderBy: { recordedAt: "desc" }, take: CHART_POINT_LIMIT },
     },
   });
-  return product;
+  if (!product) return null;
+  // Every sale records a point; the chart shows one closing price per day.
+  return { ...product, priceHistory: dailyCloses(product.priceHistory).slice(-CHART_DAYS) };
 }
 
 export async function getRelatedProducts(categoryId: string, excludeProductId: string, limit = 4): Promise<ProductCardData[]> {

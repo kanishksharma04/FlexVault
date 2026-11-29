@@ -62,7 +62,7 @@ export function PriceChart({
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-            {active ? new Date(shown.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Current price"}
+            {active ? new Date(shown.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "Current price"}
           </p>
           <p className="font-mono text-2xl font-bold">{formatINR(shownPrice, { wholeRupees: true })}</p>
         </div>
