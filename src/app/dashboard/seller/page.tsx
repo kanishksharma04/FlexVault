@@ -49,7 +49,7 @@ export default async function SellerOverviewPage() {
         ))}
       </div>
 
-      {user && <TierProgress tier={user.sellerTier} salesCount={stats.totalSales} />}
+      {user && <TierProgress tier={user.sellerTier} salesCount={stats.deliveredSales} />}
 
       <div className="border border-border bg-card p-5">
         <p className="mb-4 font-mono text-xs uppercase tracking-widest text-muted-foreground">

@@ -17,7 +17,7 @@ export function TierProgress({ tier, salesCount }: { tier: SellerTier; salesCoun
           </span>
         </div>
         {nextTier && (
-          <span className="font-mono text-xs text-muted-foreground">{salesToNext} sales to {nextTier}</span>
+          <span className="font-mono text-xs text-muted-foreground">{salesToNext} delivered sales to {nextTier}</span>
         )}
       </div>
       <Progress value={progressPct} />

@@ -49,11 +49,21 @@ export async function getSellerStats(sellerId: string) {
   ]);
 
   const totalSales = orders.length;
+  // What tier promotion counts (see promoteSellerIfEarned).
+  const deliveredSales = orders.filter((o) => o.status === "DELIVERED").length;
   const grossRevenue = orders.reduce((sum, o) => sum + o.price, 0);
   // Integer paise; each order's payout is rounded to whole paise.
   const totalNetPayout = orders.reduce((sum, o) => sum + netPayout(o.price, o.commissionRate), 0);
 
-  return { activeListings, pendingAuth, totalListings: listings, totalSales, grossRevenue, netPayout: totalNetPayout };
+  return {
+    activeListings,
+    pendingAuth,
+    totalListings: listings,
+    totalSales,
+    deliveredSales,
+    grossRevenue,
+    netPayout: totalNetPayout,
+  };
 }
 
 export async function getSellerSalesByDay(sellerId: string, days = 14) {

@@ -1,6 +1,7 @@
-import type { Prisma } from "@prisma/client";
-import { SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
+import type { Prisma, SellerTier } from "@prisma/client";
+import { SELLER_TIER_ORDER, SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
 import { netPayout } from "@/lib/business/fees";
+import { tierForSalesCount } from "@/lib/business/tier";
 
 const DAY_MS = 86_400_000;
 
@@ -12,7 +13,8 @@ const DAY_MS = 86_400_000;
  *
  * Records the seller's payout: price minus commission, due after the
  * seller's tier payout period. An order delivered a second time (after a
- * dispute the seller won) keeps its original payout.
+ * dispute the seller won) keeps its original payout. Then promotes the
+ * seller if their delivered sales have earned a higher tier.
  */
 export async function onOrderDelivered(tx: Prisma.TransactionClient, orderId: string, deliveredAt: Date = new Date()) {
   const order = await tx.order.findUniqueOrThrow({
@@ -36,6 +38,33 @@ export async function onOrderDelivered(tx: Prisma.TransactionClient, orderId: st
     },
     update: {},
   });
+
+  await promoteSellerIfEarned(tx, order.listing.sellerId);
+}
+
+/**
+ * Moves the seller up to the tier their DELIVERED sales have earned, if that
+ * is higher than their current one. Never demotes, so a tier an admin set by
+ * hand stays. Returns the new tier, or null when nothing changed.
+ *
+ * Locks the seller's row first, so two deliveries committing at once can't
+ * both count before either is visible and miss the threshold.
+ */
+export async function promoteSellerIfEarned(tx: Prisma.TransactionClient, sellerId: string): Promise<SellerTier | null> {
+  const [seller] = await tx.$queryRaw<{ sellerTier: SellerTier }[]>`
+    SELECT "sellerTier" FROM "User" WHERE "id" = ${sellerId} FOR UPDATE`;
+  if (!seller) return null;
+
+  const deliveredSales = await tx.order.count({ where: { status: "DELIVERED", listing: { sellerId } } });
+  const earned = tierForSalesCount(deliveredSales);
+  const rank = SELLER_TIER_ORDER.indexOf(earned);
+  if (rank <= SELLER_TIER_ORDER.indexOf(seller.sellerTier)) return null;
+
+  await tx.user.updateMany({
+    where: { id: sellerId, sellerTier: { in: SELLER_TIER_ORDER.slice(0, rank) } },
+    data: { sellerTier: earned },
+  });
+  return earned;
 }
 
 /**
