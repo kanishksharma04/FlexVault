@@ -238,6 +238,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `BLOB_READ_WRITE_TOKEN` | No | Leave blank and file uploads save to your local disk instead. Vercel sets this automatically if you connect a Blob store |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | No | Leave blank and rate limiting is simply skipped. Set these (via Vercel's Storage tab or the Upstash console) to throttle repeated login/search/bid/upload requests |
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
+| `CRON_SECRET` | In production | Protects `/api/cron/settle-auctions`, which Vercel Cron calls once a day (see `vercel.json`) to close ended auctions. Without it the endpoint refuses every request. Ended auctions are also settled whenever their product page is viewed |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need
 `DATABASE_URL`, `AUTH_SECRET`, and `NEXTAUTH_URL` to run the app — every optional feature above
@@ -423,6 +424,9 @@ Nothing else about the app is tied to Vercel specifically:
 
 1. Set up a PostgreSQL database and set `DATABASE_URL`.
 2. Set `AUTH_SECRET` and `NEXTAUTH_URL` (your live site's URL).
+   Also set `CRON_SECRET` (16+ random characters) so the daily auction-settlement cron in
+   `vercel.json` is accepted. On the Hobby plan Vercel runs it once a day, some time between 00:00
+   and 00:59 IST.
 3. Optionally connect Vercel Blob (`BLOB_READ_WRITE_TOKEN`), Upstash Redis
    (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), and Resend (`RESEND_API_KEY` /
    `EMAIL_FROM`) for uploads that survive redeploys, rate limiting, and real order/bid/authentication

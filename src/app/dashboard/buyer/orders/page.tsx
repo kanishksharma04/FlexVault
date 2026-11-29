@@ -8,6 +8,7 @@ import { TierBadge } from "@/components/vault/tier-badge";
 import { AuthBadge } from "@/components/vault/auth-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
+import { OrderAddressForm } from "@/components/dashboard/order-address-form";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,9 @@ export default async function BuyerOrdersPage() {
               </div>
             </div>
             <OrderStatusTracker status={order.status} />
+            {!order.address && (order.status === "PLACED" || order.status === "AUTHENTICATED") && (
+              <OrderAddressForm orderId={order.id} />
+            )}
           </CardContent>
         </Card>
       ))}

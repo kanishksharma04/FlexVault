@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escapeHtml, orderConfirmationEmail, outbidEmail, authenticationDecisionEmail } from "../email-templates";
+import { escapeHtml, orderConfirmationEmail, outbidEmail, authenticationDecisionEmail, auctionWonEmail } from "../email-templates";
 
 // Signup names are free text, and outbid emails go to *other* users, so a
 // name like this must never reach someone's inbox as live markup.
@@ -112,5 +112,29 @@ describe("email templates", () => {
     expect(html).toContain("₹12,999<");
     expect(html).toContain("₹13,193.99<");
     expect(outbid.html).toContain("₹6,400.5");
+  });
+});
+
+describe("auctionWonEmail", () => {
+  it("escapes the winner and product names and formats the bid", () => {
+    const { subject, html } = auctionWonEmail({
+      winnerName: MALICIOUS_NAME,
+      productName: `Racer <b>GT</b>\nBcc: x@evil.example`,
+      amount: 1_500_000,
+      needsAddress: false,
+    });
+    expect(html).toContain(ESCAPED_NAME);
+    expect(html).not.toContain("<b>GT</b>");
+    expect(html).toContain("Racer &lt;b&gt;GT&lt;/b&gt;");
+    expect(html).toContain("₹15,000");
+    expect(subject).not.toMatch(/[\r\n]/);
+    expect(html).not.toContain("Add a shipping address");
+    expect(html).toContain("View your order");
+  });
+
+  it("asks for an address when the winner has none", () => {
+    const { html } = auctionWonEmail({ winnerName: "Asha", productName: "Racer", amount: 100, needsAddress: true });
+    expect(html).toContain("Add a shipping address");
+    expect(html).toContain("/dashboard/buyer/orders");
   });
 });

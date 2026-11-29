@@ -15,6 +15,7 @@ import { trendReasonSummary } from "@/lib/business/trend";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fromPaise } from "@/lib/money";
+import { settleEndedAuctions } from "@/lib/business/auctions";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
+  // The cron only runs daily, so close this product's ended auctions now:
+  // the page then shows them as sold (or gone) instead of still running.
+  await settleEndedAuctions({ productSlug: slug, limit: 10 });
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 

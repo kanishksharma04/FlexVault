@@ -92,6 +92,35 @@ export function outbidEmail(params: { bidderName: string; productName: string; n
   };
 }
 
+export function auctionWonEmail(params: {
+  winnerName: string;
+  productName: string;
+  /** Winning bid in paise. */
+  amount: number;
+  /** True when the winner has no saved address yet, so the order can't ship. */
+  needsAddress: boolean;
+}): { subject: string; html: string } {
+  return {
+    subject: subjectLine(`You won the auction for ${params.productName}`),
+    html: layout(
+      "This is a simulated auction notification from the Flex Vault demo.",
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.winnerName)},</p>
+       <p style="font-size:13px;color:${MUTED};margin:0 0 16px">
+         Your bid of ${money(params.amount)} won <strong style="color:${INK}">${escapeHtml(params.productName)}</strong>.
+         We've created your order and the payment is held in escrow until it's delivered.
+       </p>
+       ${
+         params.needsAddress
+           ? `<p style="font-size:13px;color:${INK};border-left:2px solid ${ACCENT};padding-left:10px;margin:0 0 16px">
+         Add a shipping address to your order so the seller can send it.
+       </p>`
+           : ""
+       }
+       <p><a href="${SITE_URL}/dashboard/buyer/orders" style="color:${INK};font-size:12px;text-decoration:underline">${params.needsAddress ? "Add your address →" : "View your order →"}</a></p>`
+    ),
+  };
+}
+
 export function authenticationDecisionEmail(params: {
   sellerName: string;
   productName: string;
