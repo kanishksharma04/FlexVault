@@ -1,8 +1,8 @@
 import { Crown, Check } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { requirePageRole } from "@/lib/auth-guards";
 import { Badge } from "@/components/ui/badge";
-import { ProUpgradeButton } from "@/components/dashboard/pro-upgrade-button";
+import { ProMembershipButton } from "@/components/dashboard/pro-upgrade-button";
+import { ProDemoNote } from "@/components/vault/pro-demo-note";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
 
@@ -16,23 +16,25 @@ const PERKS = [
 ];
 
 export default async function SellerProPage() {
-  const session = await auth();
-  if (!session?.user) return null;
-  const user = await db.user.findUnique({ where: { id: session.user.id } });
+  const user = await requirePageRole("SELLER", "ADMIN");
 
   return (
     <div className="mx-auto max-w-lg border border-acid/30 bg-card p-8 text-center">
       <Crown className="mx-auto size-8 text-gold" />
       <h2 className="mt-3 font-display text-2xl tracking-wide">FLEX VAULT PRO</h2>
-      <p className="mt-1 font-mono text-sm text-muted-foreground">{formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month</p>
+      <p className="mt-1 font-mono text-sm text-muted-foreground">
+        <span className="line-through">{formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month</span> · ₹0 in this demo
+      </p>
+      <ProDemoNote className="mt-2" />
 
-      {user?.isProMember ? (
+      {user.isProMember && (
         <Badge variant="acid" className="mx-auto mt-4 w-fit">
           <Crown /> Active Member
         </Badge>
-      ) : (
+      )}
+      {(user.role === "SELLER" || user.isProMember) && (
         <div className="mt-6">
-          <ProUpgradeButton />
+          <ProMembershipButton isPro={user.isProMember} />
         </div>
       )}
 

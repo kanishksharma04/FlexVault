@@ -5,6 +5,7 @@ import { SectionHeading } from "@/components/vault/section-heading";
 import { Button } from "@/components/ui/button";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
+import { ProDemoNote } from "@/components/vault/pro-demo-note";
 
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,
@@ -19,7 +20,9 @@ export default async function ProPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center sm:px-6">
       <Crown className="mx-auto size-8 text-gold" />
-      <SectionHeading eyebrow="Membership" title="FLEX VAULT PRO" description={`${formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month for buyers and sellers who move fast.`} align="center" className="mx-auto mt-3" />
+      <SectionHeading eyebrow="Membership" title="FLEX VAULT PRO" description={`${formatINR(toPaise(PRO_MEMBERSHIP_PRICE_INR))}/month for sellers who move fast.`} align="center" className="mx-auto mt-3" />
+
+      <ProDemoNote className="mt-3" />
 
       <ul className="mx-auto mt-8 flex max-w-xs flex-col gap-2 text-left">
         {PERKS.map((perk) => (
@@ -31,15 +34,15 @@ export default async function ProPage() {
       </ul>
 
       <div className="mt-8">
-        {session?.user ? (
+        {session?.user?.role === "SELLER" ? (
           <Button asChild size="lg">
-            <Link href={session.user.role === "SELLER" ? "/dashboard/seller/pro" : "/dashboard/buyer"}>
-              Manage Membership
-            </Link>
+            <Link href="/dashboard/seller/pro">{session.user.isProMember ? "Manage Membership" : "Upgrade to Pro (demo, free)"}</Link>
           </Button>
+        ) : session?.user ? (
+          <p className="text-sm text-muted-foreground">Pro is for seller accounts. Its perks apply to selling.</p>
         ) : (
           <Button asChild size="lg">
-            <Link href="/signup">Create an account to upgrade</Link>
+            <Link href="/signup">Create a seller account to upgrade</Link>
           </Button>
         )}
       </div>

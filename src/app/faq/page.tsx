@@ -8,7 +8,7 @@ const FAQS = [
   { q: "How fast is delivery?", a: "2–3 days PAN-India after authentication clears, with real-time tracking in your buyer dashboard." },
   { q: "What is insurance opt-in?", a: `For items above ${formatINR(toPaise(INSURANCE_THRESHOLD_INR))}, we recommend shipping insurance covering loss or damage in transit. It's a small percentage of item price, added at checkout.` },
   { q: "How do seller tiers work?", a: "Bronze through Platinum, based on completed sales. Higher tiers unlock lower commission and faster payouts." },
-  { q: "What is Flex Vault Pro?", a: "A membership for buyers and sellers unlocking lower commission, early drop access, and shipping perks." },
+  { q: "What is Flex Vault Pro?", a: "A membership for sellers unlocking lower commission, early drop access, and shipping perks. In this demo upgrading is free: no money is charged." },
 ];
 
 export default function FaqPage() {
