@@ -32,6 +32,18 @@ describe("sendEmail", () => {
     expect(fetch).toHaveBeenCalledWith("https://api.resend.com/emails", expect.objectContaining({ method: "POST" }));
   });
 
+  it("passes Reply-To to Resend", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+    const sendEmail = await loadSendEmail("re_test");
+
+    await sendEmail({ ...message, replyTo: "asha@example.com" });
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    expect(body).toMatchObject({ to: "buyer@flexvault.in", reply_to: "asha@example.com" });
+
+    await sendEmail(message);
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string)).not.toHaveProperty("reply_to");
+  });
+
   it("never rejects when delivery fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

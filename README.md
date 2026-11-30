@@ -238,6 +238,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `BLOB_READ_WRITE_TOKEN` | No | Leave blank and file uploads save to your local disk instead. Vercel sets this automatically if you connect a Blob store |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | No | Leave blank and rate limiting is simply skipped. Set these (via Vercel's Storage tab or the Upstash console) to throttle repeated login/search/bid/upload requests |
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
+| `CONTACT_INBOX` | No | The address contact form messages are emailed to, with the sender as Reply-To. Leave blank and messages are logged to the console instead |
 | `CRON_SECRET` | In production | Protects `/api/cron/settle-auctions`, which Vercel Cron calls once a day (see `vercel.json`) to close ended auctions. Without it the endpoint refuses every request. Ended auctions are also settled whenever their product page is viewed |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need

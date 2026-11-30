@@ -2,6 +2,8 @@ export interface EmailMessage {
   to: string;
   subject: string;
   html: string;
+  /** Where replies go, e.g. the visitor who wrote in through the contact form. */
+  replyTo?: string;
 }
 
 interface EmailAdapter {
@@ -44,6 +46,7 @@ class ResendEmailAdapter implements EmailAdapter {
         to: message.to,
         subject: message.subject,
         html: message.html,
+        ...(message.replyTo ? { reply_to: message.replyTo } : {}),
       }),
     });
     if (!res.ok) {

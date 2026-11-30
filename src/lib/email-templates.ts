@@ -184,3 +184,17 @@ export function verifyEmailEmail(params: { name: string; token: string }): { sub
     ),
   };
 }
+
+/** A message from the public contact form, for the support inbox. */
+export function contactMessageEmail(params: { name: string; email: string; message: string }): { subject: string; html: string } {
+  const message = escapeHtml(params.message).replace(/\r?\n/g, "<br>");
+  return {
+    subject: subjectLine(`Contact form: ${params.name}`),
+    html: layout(
+      "Sent from the contact form on Flex Vault. Reply to this email to answer the sender.",
+      `<p style="font-size:13px;margin:0 0 4px"><strong>${escapeHtml(params.name)}</strong></p>
+       <p style="font-size:12px;color:${MUTED};margin:0 0 16px">${escapeHtml(params.email)}</p>
+       <p style="font-size:13px;line-height:1.6;margin:0">${message}</p>`
+    ),
+  };
+}
