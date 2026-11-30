@@ -1,10 +1,9 @@
 import { formatINR } from "@/lib/money";
+import { SITE_URL } from "@/lib/site";
 
 const ACCENT = "#c6f135";
 const INK = "#0a0a0b";
 const MUTED = "#8a8a85";
-
-const SITE_URL = "https://flex-vault.vercel.app";
 
 function layout(preheader: string, body: string): string {
   return `<div style="background:#f2f2ee;padding:32px 16px;font-family:ui-monospace,Menlo,monospace;color:${INK}">

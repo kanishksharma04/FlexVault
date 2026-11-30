@@ -1,6 +1,7 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { generateCertificateQrDataUrl } from "@/lib/business/certificate";
+import { CERTIFICATE_CODE_LENGTH, generateCertificateQrDataUrl } from "@/lib/business/certificate";
 
 export async function CertificatePreview({
   certificateHash,
@@ -25,7 +26,14 @@ export async function CertificatePreview({
           {certificateHash}
         </p>
         <p className="text-xs text-muted-foreground">
-          Scan the QR or verify this hash against Flex Vault&apos;s authentication ledger before pickup.
+          Scan the QR, or{" "}
+          <Link
+            href={`/verify/${encodeURIComponent(listingId)}?cert=${certificateHash.slice(0, CERTIFICATE_CODE_LENGTH)}`}
+            className="text-acid hover:underline"
+          >
+            open the verification page
+          </Link>
+          , to check this certificate against Flex Vault&apos;s records.
         </p>
       </div>
     </div>

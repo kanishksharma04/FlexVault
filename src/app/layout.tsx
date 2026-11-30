@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { HypeTicker } from "@/components/hype/hype-ticker";
 import { Toaster } from "@/components/ui/sonner";
+import { SITE_URL } from "@/lib/site";
 
 const fontDisplay = Anton({
   variable: "--font-display",
@@ -32,7 +33,7 @@ const DESCRIPTION =
   "India's authenticated marketplace for hype culture — sneakers, streetwear, diecast, watches, and accessories. Multi-layer verified, delivered PAN-India in 2-3 days.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://flex-vault.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: TITLE,
   description: DESCRIPTION,
   openGraph: {

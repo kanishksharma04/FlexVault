@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const BASE_URL = "https://flex-vault.vercel.app";
+import { SITE_URL } from "@/lib/site";
 
 const STATIC_ROUTES = [
   { path: "/", changeFrequency: "daily", priority: 1 },
@@ -19,7 +18,7 @@ const STATIC_ROUTES = [
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
   return STATIC_ROUTES.map(({ path, changeFrequency, priority }) => ({
-    url: `${BASE_URL}${path}`,
+    url: `${SITE_URL}${path}`,
     lastModified,
     changeFrequency,
     priority,

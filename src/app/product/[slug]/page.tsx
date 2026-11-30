@@ -16,10 +16,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fromPaise } from "@/lib/money";
 import { settleEndedAuctions } from "@/lib/business/auctions";
+import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
-
-const SITE_URL = "https://flex-vault.vercel.app";
 
 const CONDITION_SCHEMA: Record<string, string> = {
   NEW: "https://schema.org/NewCondition",
