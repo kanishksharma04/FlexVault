@@ -18,6 +18,17 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
+// after() is queued, not run, so tests can check the email waits for it.
+const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as Array<() => unknown> }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void afterTasks.push(task),
+}));
+async function runAfterTasks() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
+
 const NOW = new Date("2026-11-29T04:00:00.000Z");
 const ENDED = new Date("2026-11-29T03:00:00.000Z");
 
@@ -40,6 +51,7 @@ function bid(id: string, amount: number, bidderId: string, email: string | null 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
   mockDb.order.create.mockResolvedValue({ id: "order1" });
   mockDb.address.findFirst.mockResolvedValue({ id: "addr-latest" });
@@ -135,6 +147,9 @@ describe("settleAuction", () => {
 
     await settleAuction("auction1", NOW);
 
+    // Sent from after(), once the response is done.
+    expect(sendEmail).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const message = vi.mocked(sendEmail).mock.calls[0][0];
     expect(message.to).toBe("winner@flexvault.in");
@@ -154,6 +169,7 @@ describe("settleAuction", () => {
     expect(mockDb.bid.update).not.toHaveBeenCalled();
     expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it.each([
@@ -175,6 +191,7 @@ describe("settleAuction", () => {
     expect(mockDb.listing.update).not.toHaveBeenCalled();
     expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("retries a serialization conflict and then sees the auction settled", async () => {

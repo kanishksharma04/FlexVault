@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
+import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { outbidEmail } from "@/lib/email-templates";
 import { openingBidFloor } from "@/lib/business/fees";
@@ -103,10 +104,11 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
 
   if (productSlug) revalidatePath(`/product/${productSlug}`);
   if (outcome.outbidNotice) {
-    sendEmail({
+    const message = {
       to: outcome.outbidNotice.email,
       ...outbidEmail({ bidderName: outcome.outbidNotice.name, productName: outcome.productName, newTopBid: amount, productSlug }),
-    });
+    };
+    after(() => sendEmail(message));
   }
   return { success: true };
 }

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { auctionWonEmail } from "@/lib/email-templates";
 import { commissionRateFor } from "@/lib/business/fees";
@@ -49,7 +50,7 @@ export async function settleAuction(listingId: string, now: Date = new Date()): 
       if (result.outcome !== "sold") return result;
 
       if (result.winner.email) {
-        sendEmail({
+        const message = {
           to: result.winner.email,
           ...auctionWonEmail({
             winnerName: result.winner.name || "there",
@@ -57,7 +58,9 @@ export async function settleAuction(listingId: string, now: Date = new Date()): 
             amount: result.amount,
             needsAddress: !result.hasAddress,
           }),
-        });
+        };
+        // Called from the cron route and the product page, both request scopes.
+        after(() => sendEmail(message));
       }
       return { outcome: "sold", orderId: result.orderId, winnerId: result.winner.id, amount: result.amount };
     } catch (err) {

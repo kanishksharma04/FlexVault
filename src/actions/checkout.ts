@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
+import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { orderConfirmationEmail } from "@/lib/email-templates";
 import { commissionRateFor, insuranceFee as insuranceFeeFor, isInsurable } from "@/lib/business/fees";
@@ -138,14 +139,15 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
       return sum + listing.price + (insuranceOpted ? insuranceFeeFor(listing.price) : 0);
     }, 0);
 
-    sendEmail({
+    const message = {
       to: user.email,
       ...orderConfirmationEmail({
         buyerName: user.name || "there",
         items: listings.map((listing) => ({ productName: listing.product.name, price: listing.price })),
         total,
       }),
-    });
+    };
+    after(() => sendEmail(message));
   }
 
   revalidatePath("/dashboard/buyer");

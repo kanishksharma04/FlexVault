@@ -48,10 +48,14 @@ class ResendEmailAdapter implements EmailAdapter {
 const emailAdapter: EmailAdapter = process.env.RESEND_API_KEY ? new ResendEmailAdapter() : new ConsoleEmailAdapter();
 
 /**
- * Fire-and-forget notification send. Never throws — a failed email must
- * never roll back or block the order/bid/authentication action that
- * triggered it, so callers don't need to await this.
+ * Sends a notification. The promise never rejects: a failed email must never
+ * roll back or fail the order/bid/authentication action that triggered it.
+ *
+ * Call it inside `after()` from `next/server`, e.g.
+ * `after(() => sendEmail(message))`, so the response isn't held up by the
+ * send, and on serverless the platform keeps the function alive (waitUntil)
+ * until it finishes instead of stopping it mid-request.
  */
-export function sendEmail(message: EmailMessage): void {
-  emailAdapter.send(message).catch((err) => console.error("[email] send failed:", err));
+export function sendEmail(message: EmailMessage): Promise<void> {
+  return emailAdapter.send(message).catch((err) => console.error("[email] send failed:", err));
 }

@@ -19,6 +19,17 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
+// after() is queued, not run, so tests can check the email waits for it.
+const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as Array<() => unknown> }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void afterTasks.push(task),
+}));
+async function runAfterTasks() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
+
 const admin = { user: { id: "admin1", role: "ADMIN" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" } };
 const buyer = { user: { id: "buyer1", role: "BUYER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" } };
 
@@ -42,6 +53,7 @@ function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   // Run the interactive transaction callback against the same mocks.
   mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
 });
@@ -93,6 +105,7 @@ describe("reviewAuthentication", () => {
     expect(result.error).toBe("This item has already been reviewed.");
     expect(mockDb.listing.update).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("refuses when the record doesn't exist", async () => {
@@ -113,6 +126,7 @@ describe("reviewAuthentication", () => {
 
     await expect(reviewAuthentication("rec1", "APPROVED", "")).rejects.toThrow("connection lost");
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("approves a listing and emails the seller", async () => {
@@ -123,6 +137,9 @@ describe("reviewAuthentication", () => {
 
     expect(result.success).toBe(true);
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "listing1" }, data: { status: "ACTIVE" } });
+    // Sent from after(), once the response is done.
+    expect(sendEmail).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "seller@flexvault.in", subject: expect.stringMatching(/passed authentication/i) })
     );
@@ -136,6 +153,9 @@ describe("reviewAuthentication", () => {
 
     expect(result.success).toBe(true);
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "listing1" }, data: { status: "REJECTED" } });
+    // Sent from after(), once the response is done.
+    expect(sendEmail).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "seller@flexvault.in", subject: expect.stringMatching(/rejected/i) })
     );
@@ -148,5 +168,6 @@ describe("reviewAuthentication", () => {
     await reviewAuthentication("rec1", "APPROVED", "");
 
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 });

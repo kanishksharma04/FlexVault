@@ -26,6 +26,17 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimitAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
+// after() is queued, not run, so tests can check the email waits for it.
+const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as Array<() => unknown> }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void afterTasks.push(task),
+}));
+async function runAfterTasks() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
+
 const session = {
   user: { id: "bidder1", role: "BUYER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
 };
@@ -71,6 +82,7 @@ function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   vi.mocked(rateLimitAction).mockResolvedValue(null);
   mockDb.$transaction.mockImplementation(async (arg: unknown) => {
     if (typeof arg === "function") return (arg as (tx: typeof mockDb) => unknown)(mockDb);
@@ -159,6 +171,9 @@ describe("placeBid", () => {
       expect.any(Function),
       expect.objectContaining({ isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     );
+    // Sent from after(), once the response is done.
+    expect(sendEmail).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "priya@flexvault.in", subject: expect.stringMatching(/outbid/i) })
     );
@@ -173,6 +188,7 @@ describe("placeBid", () => {
     await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
 
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("doesn't email an outbid notice when the bidder is raising their own top bid", async () => {
@@ -188,6 +204,7 @@ describe("placeBid", () => {
     await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
 
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("surfaces a friendly error when two racing bids conflict at the database level", async () => {

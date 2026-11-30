@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { generateCertificateHash } from "@/lib/business/certificate";
+import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { authenticationDecisionEmail } from "@/lib/email-templates";
 
@@ -60,7 +61,7 @@ export async function reviewAuthentication(
   // Only after the transaction has committed, so a rolled-back review never
   // emails the seller.
   if (reviewed.listing.seller.email) {
-    sendEmail({
+    const message = {
       to: reviewed.listing.seller.email,
       ...authenticationDecisionEmail({
         sellerName: reviewed.listing.seller.name || "there",
@@ -68,7 +69,8 @@ export async function reviewAuthentication(
         decision,
         notes,
       }),
-    });
+    };
+    after(() => sendEmail(message));
   }
 
   revalidatePath("/dashboard/admin/authentication");

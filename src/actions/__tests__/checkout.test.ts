@@ -36,6 +36,17 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
+// after() is queued, not run, so tests can check the email waits for it.
+const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as Array<() => unknown> }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void afterTasks.push(task),
+}));
+async function runAfterTasks() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
+
 const session = {
   user: { id: "buyer1", role: "BUYER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
 };
@@ -102,6 +113,7 @@ function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   mockDb.$transaction.mockImplementation(async (arg: unknown) => {
     if (typeof arg === "function") return (arg as (tx: typeof mockDb) => unknown)(mockDb);
     return Promise.all(arg as Promise<unknown>[]);
@@ -229,6 +241,9 @@ describe("submitOrder", () => {
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
+    // Sent from after(), once the response is done.
+    expect(sendEmail).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "buyer@flexvault.in", subject: expect.stringMatching(/order/i) })
     );
@@ -241,6 +256,7 @@ describe("submitOrder", () => {
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
   });
   it("only buys each listing once when the same id is sent twice", async () => {
     signInAs(session);
