@@ -7,6 +7,8 @@ declare module "next-auth" {
       role: "BUYER" | "SELLER" | "ADMIN" | "AUTHENTICATOR";
       sellerTier: string;
       isProMember: boolean;
+      /** Whether the account's email address has been verified. */
+      isEmailVerified: boolean;
     } & DefaultSession["user"];
   }
 
@@ -14,6 +16,7 @@ declare module "next-auth" {
     role?: string;
     sellerTier?: string;
     isProMember?: boolean;
+    emailVerified?: Date | null;
   }
 }
 
@@ -23,5 +26,6 @@ declare module "next-auth/jwt" {
     role: string;
     sellerTier: string;
     isProMember: boolean;
+    isEmailVerified?: boolean;
   }
 }

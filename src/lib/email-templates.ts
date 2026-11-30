@@ -147,3 +147,40 @@ export function authenticationDecisionEmail(params: {
     ),
   };
 }
+
+/** Link to a page that takes a one-time `token` query parameter. */
+function tokenLink(path: string, token: string): string {
+  return `${SITE_URL}${path}?token=${encodeURIComponent(token)}`;
+}
+
+export function passwordResetEmail(params: { name: string; token: string }): { subject: string; html: string } {
+  const url = escapeHtml(tokenLink("/reset-password", params.token));
+  return {
+    subject: "Reset your Flex Vault password",
+    html: layout(
+      "If you didn't ask to reset your password, you can ignore this email; your password stays the same.",
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.name)},</p>
+       <p style="font-size:13px;color:${MUTED};margin:0 0 16px">
+         Someone asked to reset the password for your Flex Vault account. The link works once, for the next hour.
+       </p>
+       <p><a href="${url}" style="display:inline-block;background:${INK};color:${ACCENT};padding:10px 16px;font-size:12px;text-decoration:none;letter-spacing:0.08em">RESET PASSWORD →</a></p>
+       <p style="font-size:11px;color:${MUTED};word-break:break-all;margin:16px 0 0">${url}</p>`
+    ),
+  };
+}
+
+export function verifyEmailEmail(params: { name: string; token: string }): { subject: string; html: string } {
+  const url = escapeHtml(tokenLink("/verify-email", params.token));
+  return {
+    subject: "Verify your Flex Vault email",
+    html: layout(
+      "You're getting this because this address was used to sign up for Flex Vault.",
+      `<p style="font-size:15px;margin:0 0 16px">Hey ${escapeHtml(params.name)},</p>
+       <p style="font-size:13px;color:${MUTED};margin:0 0 16px">
+         Confirm this is your email to start buying, bidding and selling. The link works for 24 hours.
+       </p>
+       <p><a href="${url}" style="display:inline-block;background:${INK};color:${ACCENT};padding:10px 16px;font-size:12px;text-decoration:none;letter-spacing:0.08em">VERIFY EMAIL →</a></p>
+       <p style="font-size:11px;color:${MUTED};word-break:break-all;margin:16px 0 0">${url}</p>`
+    ),
+  };
+}

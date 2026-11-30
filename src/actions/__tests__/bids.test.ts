@@ -77,7 +77,8 @@ function mockActiveAuction(overrides: {
 // in" means a session *and* a matching, active user row.
 function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
   mockAuth.mockResolvedValue(s);
-  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+  // Verified unless the test says otherwise (emailVerified: null).
+  mockDb.user.findUnique.mockResolvedValue(s ? { emailVerified: new Date("2026-11-01T00:00:00.000Z"), ...s.user, archivedAt: null } : null);
 }
 
 beforeEach(() => {
@@ -95,6 +96,13 @@ describe("placeBid", () => {
     signInAs(null);
     const result = await placeBid({}, formData({ listingId: "l1", amount: "100" }));
     expect(result.error).toMatch(/log in/i);
+  });
+
+  it("refuses a user who hasn't verified their email", async () => {
+    signInAs({ user: { ...session.user, emailVerified: null } });
+    const result = await placeBid({}, formData({ listingId: "l1", amount: "1100" }));
+    expect(result.error).toMatch(/verify your email/i);
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
   });
 
   it("is rate limited per IP before touching the database", async () => {

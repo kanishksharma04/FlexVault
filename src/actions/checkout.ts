@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentUser } from "@/lib/auth-guards";
+import { VERIFY_EMAIL_FIRST, getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { after } from "next/server";
@@ -20,6 +20,7 @@ class ListingUnavailableError extends Error {}
 export async function submitOrder(_prev: CheckoutState, formData: FormData): Promise<CheckoutState> {
   const user = await getCurrentUser();
   if (!user) return { error: "You must be logged in to check out." };
+  if (!user.emailVerified) return { error: VERIFY_EMAIL_FIRST };
 
   const limitError = await rateLimitAction("checkout", 5, "1 m");
   if (limitError) return { error: limitError };

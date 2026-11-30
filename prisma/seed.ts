@@ -128,6 +128,9 @@ async function main() {
   );
   const allBuyers = [...demoBuyers, ...fillerBuyers];
 
+  // Demo accounts can buy, bid and sell straight away.
+  await db.user.updateMany({ data: { emailVerified: new Date() } });
+
   // ── Categories ───────────────────────────────────────────────────────
   console.log("Seeding categories...");
   const sneakers = await db.category.create({ data: { name: "Sneakers", slug: "sneakers", phase: CategoryPhase.PHASE_1, icon: "footprints" } });

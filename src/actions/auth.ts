@@ -1,8 +1,12 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
+import { verifyEmailEmail } from "@/lib/email-templates";
+import { issueEmailVerification } from "@/lib/account-tokens";
 import { signupSchema } from "@/lib/validations/auth";
 import { rateLimitAction } from "@/lib/rate-limit";
 
@@ -34,14 +38,17 @@ export async function registerUser(_prevState: SignupState, formData: FormData):
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+  let user: { id: string; name: string; email: string };
   try {
-    await db.user.create({
+    // New accounts start unverified (emailVerified null) until the link is used.
+    user = await db.user.create({
       data: {
         name: parsed.data.name,
         email: parsed.data.email,
         passwordHash,
         role: parsed.data.role,
       },
+      select: { id: true, name: true, email: true },
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -49,6 +56,10 @@ export async function registerUser(_prevState: SignupState, formData: FormData):
     }
     throw err;
   }
+
+  const token = await issueEmailVerification(user.id);
+  const message = { to: user.email, ...verifyEmailEmail({ name: user.name, token }) };
+  after(() => sendEmail(message));
 
   return { success: true };
 }

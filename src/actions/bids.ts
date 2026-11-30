@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { getCurrentUser } from "@/lib/auth-guards";
+import { VERIFY_EMAIL_FIRST, getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { after } from "next/server";
@@ -21,6 +21,7 @@ type OutbidNotice = { email: string; name: string } | null;
 export async function placeBid(_prev: PlaceBidState, formData: FormData): Promise<PlaceBidState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Log in to place a bid." };
+  if (!user.emailVerified) return { error: VERIFY_EMAIL_FIRST };
 
   const limitError = await rateLimitAction("place-bid", 10, "10 s");
   if (limitError) return { error: limitError };

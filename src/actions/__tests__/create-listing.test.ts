@@ -33,7 +33,8 @@ const BLOB_PHOTO = "https://abc123store.public.blob.vercel-storage.com/uploads/3
 
 function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
   mockAuth.mockResolvedValue(s);
-  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+  // Verified unless the test says otherwise (emailVerified: null).
+  mockDb.user.findUnique.mockResolvedValue(s ? { emailVerified: new Date("2026-11-01T00:00:00.000Z"), ...s.user, archivedAt: null } : null);
 }
 
 function formData(overrides: Record<string, string | string[] | undefined> = {}) {
@@ -76,6 +77,13 @@ describe("createListing", () => {
     signInAs({ user: { ...seller.user, role: "BUYER" } });
     const result = await createListing({}, formData());
     expect(result.error).toMatch(/seller/i);
+    expect(mockDb.listing.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a seller who hasn't verified their email", async () => {
+    signInAs({ user: { ...seller.user, emailVerified: null } });
+    const result = await createListing({}, formData());
+    expect(result.error).toMatch(/verify your email/i);
     expect(mockDb.listing.create).not.toHaveBeenCalled();
   });
 

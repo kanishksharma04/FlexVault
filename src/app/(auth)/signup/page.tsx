@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
@@ -17,12 +17,17 @@ export default function SignupPage() {
   const router = useRouter();
   const [role, setRole] = useState<"BUYER" | "SELLER">("BUYER");
   const [state, formAction, pending] = useActionState(registerUser, initialState);
+  // React resets the form once the action finishes, so keep what was
+  // submitted to sign in with afterwards.
+  const submitted = useRef<{ email: string; password: string } | null>(null);
+  const submit = (formData: FormData) => {
+    submitted.current = { email: String(formData.get("email") ?? ""), password: String(formData.get("password") ?? "") };
+    formAction(formData);
+  };
 
   useEffect(() => {
     if (!state.success) return;
-    const form = document.getElementById("signup-form") as HTMLFormElement | null;
-    const email = form?.email?.value;
-    const password = form?.password?.value;
+    const { email, password } = submitted.current ?? {};
     if (!email || !password) return;
 
     signIn("credentials", { email, password, redirect: false }).then((res) => {
@@ -31,7 +36,7 @@ export default function SignupPage() {
         router.push("/login");
         return;
       }
-      toast.success("Account created. Welcome to the vault.");
+      toast.success("Account created. Check your inbox to verify your email.");
       router.push(role === "SELLER" ? "/dashboard/seller" : "/dashboard/buyer");
       router.refresh();
     });
@@ -59,7 +64,7 @@ export default function SignupPage() {
         ))}
       </div>
 
-      <form id="signup-form" action={formAction} className="mt-6 flex flex-col gap-4">
+      <form id="signup-form" action={submit} className="mt-6 flex flex-col gap-4">
         <input type="hidden" name="role" value={role} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="name">Full name</Label>

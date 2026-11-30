@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escapeHtml, orderConfirmationEmail, outbidEmail, authenticationDecisionEmail, auctionWonEmail } from "../email-templates";
+import { escapeHtml, orderConfirmationEmail, outbidEmail, authenticationDecisionEmail, auctionWonEmail, passwordResetEmail, verifyEmailEmail } from "../email-templates";
 
 // Signup names are free text, and outbid emails go to *other* users, so a
 // name like this must never reach someone's inbox as live markup.
@@ -136,5 +136,23 @@ describe("auctionWonEmail", () => {
     const { html } = auctionWonEmail({ winnerName: "Asha", productName: "Racer", amount: 100, needsAddress: true });
     expect(html).toContain("Add a shipping address");
     expect(html).toContain("/dashboard/buyer/orders");
+  });
+});
+
+describe.each([
+  ["passwordResetEmail", passwordResetEmail, "/reset-password"],
+  ["verifyEmailEmail", verifyEmailEmail, "/verify-email"],
+] as const)("%s", (_name, template, path) => {
+  it("links to the page with the token and escapes the name", () => {
+    const { html } = template({ name: `<img src=x onerror="alert(1)">`, token: "abc_DEF-123" });
+    expect(html).toContain(`https://flex-vault.vercel.app${path}?token=abc_DEF-123`);
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(html).not.toContain("<img");
+  });
+
+  it("can't break out of the link with a crafted token", () => {
+    const { html } = template({ name: "A", token: `"><script>x</script>` });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain(`?token=%22%3E%3Cscript%3Ex%3C%2Fscript%3E`);
   });
 });

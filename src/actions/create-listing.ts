@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth-guards";
+import { VERIFY_EMAIL_FIRST, requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { toPaise } from "@/lib/money";
 import { createListingSchema } from "@/lib/validations/listing";
@@ -15,6 +15,7 @@ export type CreateListingState = {
 export async function createListing(_prev: CreateListingState, formData: FormData): Promise<CreateListingState> {
   const seller = await requireRole("SELLER", "ADMIN");
   if (!seller) return { error: "You must be logged in as a seller to list an item." };
+  if (!seller.emailVerified) return { error: VERIFY_EMAIL_FIRST };
 
   // The sell form takes rupees; the listing stores integer paise. Blank or
   // non-numeric input becomes NaN/0 and fails the schema's price check.

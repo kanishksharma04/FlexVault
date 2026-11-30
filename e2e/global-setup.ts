@@ -24,7 +24,7 @@ if (!process.env.DATABASE_URL) {
 import type { FullConfig } from "@playwright/test";
 import { PrismaClient, ListingType, ListingStatus, Condition } from "@prisma/client";
 import { mockProductImages } from "../src/lib/mock-image";
-import { CHECKOUT_FIXTURE, AUCTION_FIXTURE } from "./fixtures";
+import { ADMIN, AUTHENTICATOR, AUCTION_FIXTURE, BUYER, CHECKOUT_FIXTURE } from "./fixtures";
 import { warmUpDevServer } from "./warm-up";
 
 const db = new PrismaClient();
@@ -37,6 +37,11 @@ async function requireUser(email: string) {
     );
   }
   return user;
+}
+
+/** Fixture accounts check out, bid and list, which needs a verified email. */
+async function verifyFixtureUsers(emails: string[]) {
+  await db.user.updateMany({ where: { email: { in: emails }, emailVerified: null }, data: { emailVerified: new Date() } });
 }
 
 async function upsertFixtureProduct(opts: { sku: string; slug: string; name: string; brand: string; categoryId: string }) {
@@ -64,7 +69,14 @@ async function main(config: FullConfig) {
 
   const checkoutSeller = await requireUser(CHECKOUT_FIXTURE.sellerEmail);
   const auctionSeller = await requireUser(AUCTION_FIXTURE.sellerEmail);
-  await requireUser("buyer@flexvault.in");
+  await requireUser(BUYER.email);
+  await verifyFixtureUsers([
+    BUYER.email,
+    ADMIN.email,
+    AUTHENTICATOR.email,
+    CHECKOUT_FIXTURE.sellerEmail,
+    AUCTION_FIXTURE.sellerEmail,
+  ]);
 
   // ── Fixed-price listing for the checkout flow ────────────────────────
   const checkoutProduct = await upsertFixtureProduct({

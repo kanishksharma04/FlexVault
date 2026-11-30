@@ -4,10 +4,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 type CapturedConfig = {
   session: unknown;
   callbacks: { jwt: (params: Record<string, unknown>) => Promise<unknown> };
+  events: { signIn: (message: Record<string, unknown>) => Promise<void> };
 };
 
 const { mockDb, captured } = vi.hoisted(() => ({
-  mockDb: { user: { findUnique: vi.fn() } },
+  mockDb: { user: { findUnique: vi.fn(), updateMany: vi.fn() } },
   captured: { config: undefined as unknown as CapturedConfig },
 }));
 
@@ -67,5 +68,35 @@ describe("jwt callback", () => {
   it("ends the session when the user no longer exists", async () => {
     mockDb.user.findUnique.mockResolvedValue(null);
     expect(await jwt({ token: staleToken() })).toBeNull();
+  });
+});
+
+describe("email verification in the session", () => {
+  it("records whether the email is verified at sign-in", async () => {
+    expect(await jwt({ token: {}, user: { id: "u1", role: "BUYER", emailVerified: new Date() } })).toMatchObject({ isEmailVerified: true });
+    expect(await jwt({ token: {}, user: { id: "u1", role: "BUYER", emailVerified: null } })).toMatchObject({ isEmailVerified: false });
+  });
+
+  it("picks up a verification on the next request", async () => {
+    mockDb.user.findUnique.mockResolvedValue({ role: "BUYER", sellerTier: "BRONZE", isProMember: false, emailVerified: new Date(), archivedAt: null });
+    expect(await jwt({ token: { ...staleToken(), isEmailVerified: false } })).toMatchObject({ isEmailVerified: true });
+  });
+});
+
+describe("signIn event", () => {
+  const signInEvent = (message: Record<string, unknown>) => captured.config.events.signIn(message);
+
+  it("counts a Google sign-in with a Google-verified address as verified", async () => {
+    await signInEvent({ user: { id: "u1" }, account: { provider: "google" }, profile: { email_verified: true } });
+    expect(mockDb.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", emailVerified: null },
+      data: { emailVerified: expect.any(Date) },
+    });
+  });
+
+  it("ignores Google accounts whose address Google hasn't verified, and password sign-ins", async () => {
+    await signInEvent({ user: { id: "u1" }, account: { provider: "google" }, profile: { email_verified: false } });
+    await signInEvent({ user: { id: "u1" }, account: { provider: "credentials" }, profile: undefined });
+    expect(mockDb.user.updateMany).not.toHaveBeenCalled();
   });
 });

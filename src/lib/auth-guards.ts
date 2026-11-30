@@ -10,8 +10,13 @@ export type CurrentUser = {
   role: Role;
   sellerTier: SellerTier;
   isProMember: boolean;
+  emailVerified: Date | null;
   archivedAt: Date | null;
 };
+
+/** The error for buying, bidding or listing before verifying an email address. */
+export const VERIFY_EMAIL_FIRST =
+  "Verify your email address first. Use the link we emailed you, or resend it from the banner at the top of the page.";
 
 /**
  * The signed-in user as the database has them right now, or `null` if
@@ -36,6 +41,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       role: true,
       sellerTier: true,
       isProMember: true,
+      emailVerified: true,
       archivedAt: true,
     },
   });

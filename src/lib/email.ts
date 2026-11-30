@@ -16,6 +16,13 @@ interface EmailAdapter {
 class ConsoleEmailAdapter implements EmailAdapter {
   async send(message: EmailMessage) {
     console.log(`[email:dev] → ${message.to} — ${message.subject}`);
+    // Locally, print the links so verification and reset links can be
+    // followed. Never in production: they carry one-time tokens.
+    if (process.env.NODE_ENV !== "production") {
+      for (const [, href] of message.html.matchAll(/href="([^"]+)"/g)) {
+        console.log(`[email:dev]   link: ${href.replace(/&amp;/g, "&")}`);
+      }
+    }
   }
 }
 

@@ -20,6 +20,7 @@ export const authConfig = {
         token.role = user.role as string;
         token.sellerTier = user.sellerTier as string;
         token.isProMember = user.isProMember as boolean;
+        token.isEmailVerified = Boolean(user.emailVerified);
       }
       return token;
     },
@@ -29,6 +30,7 @@ export const authConfig = {
         session.user.role = token.role as "BUYER" | "SELLER" | "ADMIN" | "AUTHENTICATOR";
         session.user.sellerTier = token.sellerTier as string;
         session.user.isProMember = token.isProMember as boolean;
+        session.user.isEmailVerified = token.isEmailVerified === true;
       }
       return session;
     },

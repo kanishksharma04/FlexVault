@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { HypeTicker } from "@/components/hype/hype-ticker";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -80,6 +81,7 @@ export default function RootLayout({
         <Providers>
           <HypeTicker />
           <SiteHeader />
+          <VerifyEmailBanner />
           <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </main>

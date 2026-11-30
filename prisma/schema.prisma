@@ -95,20 +95,26 @@ enum Condition {
 // ─────────────────────────────────────────────────────────────────────────
 
 model User {
-  id           String     @id @default(cuid())
-  name         String
-  email        String     @unique
-  passwordHash String?
-  image        String?
-  role         Role       @default(BUYER)
-  sellerTier   SellerTier @default(BRONZE)
-  isProMember  Boolean    @default(false)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  archivedAt   DateTime?
+  id            String     @id @default(cuid())
+  name          String
+  email         String     @unique
+  passwordHash  String?
+  image         String?
+  role          Role       @default(BUYER)
+  sellerTier    SellerTier @default(BRONZE)
+  isProMember   Boolean    @default(false)
+  // When the user proved they own `email` (verification link, password
+  // reset link, or a Google sign-in). Auth.js's Prisma adapter writes it too.
+  emailVerified DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  archivedAt    DateTime?
 
   accounts Account[]
   sessions Session[]
+
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
 
   listings           Listing[]              @relation("SellerListings")
   orders             Order[]                @relation("BuyerOrders")
@@ -141,6 +147,34 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+}
+
+/// A password reset link. Only the SHA-256 hash of the token is stored; the
+/// token itself is only ever in the email.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// An email verification link, stored as a SHA-256 hash like reset tokens.
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Session {

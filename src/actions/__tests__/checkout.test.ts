@@ -108,7 +108,8 @@ const fixed = { price: toPaise(5000), sellerTier: "BRONZE", isProMember: false }
 // in" means a session *and* a matching, active user row.
 function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) {
   mockAuth.mockResolvedValue(s);
-  mockDb.user.findUnique.mockResolvedValue(s ? { ...s.user, archivedAt: null } : null);
+  // Verified unless the test says otherwise (emailVerified: null).
+  mockDb.user.findUnique.mockResolvedValue(s ? { emailVerified: new Date("2026-11-01T00:00:00.000Z"), ...s.user, archivedAt: null } : null);
 }
 
 beforeEach(() => {
@@ -125,6 +126,14 @@ describe("submitOrder", () => {
     signInAs(null);
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
     expect(result.error).toMatch(/logged in/i);
+  });
+
+  it("refuses a user who hasn't verified their email", async () => {
+    signInAs({ user: { ...session.user, emailVerified: null } });
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+    expect(result.error).toMatch(/verify your email/i);
+    expect(mockDb.listing.findMany).not.toHaveBeenCalled();
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
   });
 
   it("rejects an empty cart", async () => {

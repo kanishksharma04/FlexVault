@@ -50,4 +50,19 @@ describe("sendEmail", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith("[email:dev] → buyer@flexvault.in — Your order");
   });
+
+  it("prints an email's links in development, but never in production", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const withLink = { ...message, html: `<a href="https://x.test/reset-password?token=abc&amp;b=1">Reset</a>` };
+
+    vi.stubEnv("NODE_ENV", "development");
+    await (await loadSendEmail())(withLink);
+    expect(log).toHaveBeenCalledWith("[email:dev]   link: https://x.test/reset-password?token=abc&b=1");
+
+    log.mockClear();
+    vi.stubEnv("NODE_ENV", "production");
+    await (await loadSendEmail())(withLink);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("token=abc");
+  });
 });

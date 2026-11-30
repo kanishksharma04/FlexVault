@@ -16,22 +16,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     // Node-only (the edge proxy uses authConfig's callback as-is): on every
-    // session read after sign-in, refresh the role/tier/Pro flags from the
-    // database, and end the session if the account was archived or deleted.
+    // session read after sign-in, refresh the role/tier/Pro/verified flags
+    // from the database, and end the session if the account was archived or
+    // deleted.
     jwt: async (params) => {
       const token = await authConfig.callbacks.jwt(params);
       if (params.user || typeof token.id !== "string") return token;
 
       const user = await db.user.findUnique({
         where: { id: token.id },
-        select: { role: true, sellerTier: true, isProMember: true, archivedAt: true },
+        select: { role: true, sellerTier: true, isProMember: true, emailVerified: true, archivedAt: true },
       });
       if (!user || user.archivedAt) return null;
 
       token.role = user.role;
       token.sellerTier = user.sellerTier;
       token.isProMember = user.isProMember;
+      token.isEmailVerified = Boolean(user.emailVerified);
       return token;
+    },
+  },
+  events: {
+    // Google confirms the address itself, so a Google sign-in counts as a
+    // verified email (the adapter creates OAuth users with emailVerified null).
+    signIn: async ({ user, account, profile }) => {
+      if (account?.provider !== "google" || !user.id || profile?.email_verified !== true) return;
+      await db.user.updateMany({ where: { id: user.id, emailVerified: null }, data: { emailVerified: new Date() } });
     },
   },
   providers: [
@@ -70,6 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           sellerTier: user.sellerTier,
           isProMember: user.isProMember,
+          emailVerified: user.emailVerified,
         };
       },
     }),
