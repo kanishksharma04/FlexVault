@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { canTransition, isOrderStatus, trackingEvent } from "@/lib/business/order-status";
 import { cancelPendingPayout, onOrderDelivered } from "@/lib/business/delivery";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import type { DisputeStatus, OrderStatus, Prisma } from "@prisma/client";
 
 const OPEN_DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
@@ -70,7 +71,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
 async function returnStock(tx: Prisma.TransactionClient, listingId: string) {
   const listing = await tx.listing.findUnique({
     where: { id: listingId },
-    select: { status: true, quantity: true, archivedAt: true },
+    select: { productId: true, status: true, quantity: true, archivedAt: true },
   });
   if (!listing) return;
 
@@ -85,6 +86,7 @@ async function returnStock(tx: Prisma.TransactionClient, listingId: string) {
         ...(listing.archivedAt ? {} : { status: "ACTIVE" }),
       },
     });
+    await refreshLowestAsk(listing.productId, tx); // back on sale
     return;
   }
 

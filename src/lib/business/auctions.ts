@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { auctionWonEmail } from "@/lib/email-templates";
 import { commissionRateFor } from "@/lib/business/fees";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { formatINR } from "@/lib/money";
 
 export type SettleResult =
@@ -106,6 +107,7 @@ async function settleInTransaction(tx: Prisma.TransactionClient, listingId: stri
 
   if (bids.length === 0) {
     await tx.listing.update({ where: { id: listingId }, data: { status: "ARCHIVED" } });
+    await refreshLowestAsk(listing.productId, tx);
     return { outcome: "unsold" };
   }
 
@@ -149,6 +151,7 @@ async function settleInTransaction(tx: Prisma.TransactionClient, listingId: stri
     where: { id: listingId },
     data: { status: "SOLD", quantity: Math.max(listing.quantity - 1, 0) },
   });
+  await refreshLowestAsk(listing.productId, tx);
 
   // The sale happened when the auction closed, however late it's settled.
   await tx.pricePoint.create({

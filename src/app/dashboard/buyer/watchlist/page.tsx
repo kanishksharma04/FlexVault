@@ -21,7 +21,7 @@ export default async function WatchlistPage() {
       images: w.product!.images,
       fromPrice: w.product!.listings[0]?.price ?? null,
       trendScore: w.product!.trendHistory[0]?.score ?? w.product!.baseTrendScore,
-      listingCount: w.product!.listings.length,
+      listingCount: w.product!._count.listings,
     }));
 
   if (items.length === 0) {

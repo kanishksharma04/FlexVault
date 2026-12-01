@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { generateCertificateHash } from "@/lib/business/certificate";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { authenticationDecisionEmail } from "@/lib/email-templates";
@@ -29,6 +30,7 @@ export async function reviewAuthentication(
         listingId: true,
         listing: {
           select: {
+            productId: true,
             seller: { select: { email: true, name: true } },
             product: { select: { name: true } },
           },
@@ -53,6 +55,7 @@ export async function reviewAuthentication(
       where: { id: record.listingId },
       data: { status: decision === "APPROVED" ? "ACTIVE" : "REJECTED" },
     });
+    await refreshLowestAsk(record.listing.productId, tx);
     return record;
   });
 

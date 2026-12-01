@@ -20,6 +20,7 @@ export default async function DropDetailPage({ params }: Props) {
             include: {
               listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
               trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+              _count: { select: { listings: { where: { status: "ACTIVE" } } } },
             },
           },
         },
@@ -35,7 +36,7 @@ export default async function DropDetailPage({ params }: Props) {
     images: fp.product.images,
     fromPrice: fp.product.listings[0]?.price ?? null,
     trendScore: fp.product.trendHistory[0]?.score ?? fp.product.baseTrendScore,
-    listingCount: fp.product.listings.length,
+    listingCount: fp.product._count.listings,
   }));
 
   return (

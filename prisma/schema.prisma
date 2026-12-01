@@ -237,6 +237,9 @@ model Product {
   description    String
   releaseDate    DateTime?
   baseTrendScore Float     @default(50)
+  // Cheapest ACTIVE listing's price in paise (null when none), kept current by
+  // refreshLowestAsk so browse can sort by price in the query.
+  lowestAsk      Int?
   sku            String    @unique
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -252,6 +255,7 @@ model Product {
   @@index([categoryId])
   @@index([brand])
   @@index([slug])
+  @@index([lowestAsk])
 }
 
 // ─────────────────────────────────────────────────────────────────────────

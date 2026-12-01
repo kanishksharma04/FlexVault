@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { orderConfirmationEmail } from "@/lib/email-templates";
 import { commissionRateFor, insuranceFee as insuranceFeeFor, isInsurable } from "@/lib/business/fees";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 
 export type CheckoutState = {
   error?: string;
@@ -100,6 +101,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
       });
       if (quantity === 0) {
         await tx.listing.update({ where: { id: listing.id }, data: { status: "SOLD" } });
+        await refreshLowestAsk(listing.productId, tx);
       }
 
       const order = await tx.order.create({

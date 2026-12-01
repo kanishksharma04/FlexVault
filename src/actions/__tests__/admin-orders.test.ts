@@ -3,6 +3,7 @@ import type { OrderStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { cancelPendingPayout, onOrderDelivered } from "@/lib/business/delivery";
 import { updateOrderStatus, resolveDispute } from "../admin-orders";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 
 const mockAuth = auth as unknown as Mock;
 
@@ -17,6 +18,7 @@ const { mockDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/business/delivery", () => ({ onOrderDelivered: vi.fn(), cancelPendingPayout: vi.fn() }));
@@ -153,7 +155,7 @@ describe("updateOrderStatus", () => {
   describe("cancelling returns the stock", () => {
     it("relists a sold-out listing with one unit", async () => {
       mockOrder("PLACED");
-      mockDb.listing.findUnique.mockResolvedValue({ status: "SOLD", quantity: 0, archivedAt: null });
+      mockDb.listing.findUnique.mockResolvedValue({ productId: "product1", status: "SOLD", quantity: 0, archivedAt: null });
 
       expect(await updateOrderStatus("order1", "CANCELLED")).toEqual({ success: true });
 
@@ -161,6 +163,8 @@ describe("updateOrderStatus", () => {
         where: { id: "listing1", status: "SOLD" },
         data: { quantity: 1, status: "ACTIVE" },
       });
+      // Back on sale, so the product's lowest ask may drop.
+      expect(refreshLowestAsk).toHaveBeenCalledWith("product1", expect.anything());
     });
 
     it("doesn't double count a listing sold before quantity was tracked", async () => {

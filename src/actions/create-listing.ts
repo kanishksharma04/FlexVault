@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { VERIFY_EMAIL_FIRST, requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { toPaise } from "@/lib/money";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { createListingSchema } from "@/lib/validations/listing";
 
 export type CreateListingState = {
@@ -59,6 +60,9 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
     },
     select: { id: true },
   });
+  // New listings wait for authentication (PENDING_AUTH), so this changes
+  // nothing today; it keeps the column right if that ever changes.
+  await refreshLowestAsk(productId);
 
   revalidatePath("/dashboard/seller/listings");
   return { success: true, listingId: listing.id };

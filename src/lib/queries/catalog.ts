@@ -9,6 +9,7 @@ export async function getTrendingProducts(limit = 8): Promise<ProductCardData[]>
     include: {
       listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
       trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+      _count: { select: { listings: { where: { status: "ACTIVE" } } } },
     },
   });
 
@@ -19,7 +20,7 @@ export async function getTrendingProducts(limit = 8): Promise<ProductCardData[]>
     images: p.images,
     fromPrice: p.listings[0]?.price ?? null,
     trendScore: p.trendHistory[0]?.score ?? p.baseTrendScore,
-    listingCount: p.listings.length,
+    listingCount: p._count.listings,
   }));
 }
 

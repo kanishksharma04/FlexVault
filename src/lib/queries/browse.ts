@@ -20,6 +20,25 @@ export type BrowseFilters = {
   query?: string;
 };
 
+/**
+ * The ORDER BY for a browse sort. Every sort ends on id, so equal values keep
+ * one order and paging never repeats or skips a product. Price sorts use
+ * Product.lowestAsk (kept current by refreshLowestAsk), so they order the
+ * whole result, not just the page; trending uses baseTrendScore, which the
+ * trend job keeps current.
+ */
+export function browseOrderBy(sort: SortOption | undefined): Prisma.ProductOrderByWithRelationInput[] {
+  const primary: Prisma.ProductOrderByWithRelationInput =
+    sort === "price_asc"
+      ? { lowestAsk: { sort: "asc", nulls: "last" } }
+      : sort === "price_desc"
+      ? { lowestAsk: { sort: "desc", nulls: "last" } }
+      : sort === "newest"
+      ? { releaseDate: { sort: "desc", nulls: "last" } }
+      : { baseTrendScore: "desc" };
+  return [primary, { id: "asc" }];
+}
+
 export async function getFilteredProducts(filters: BrowseFilters) {
   const pageSize = filters.pageSize ?? 24;
   const page = Math.max(1, filters.page ?? 1);
@@ -50,42 +69,31 @@ export async function getFilteredProducts(filters: BrowseFilters) {
     listings: { some: listingWhere },
   };
 
-  const orderBy: Prisma.ProductOrderByWithRelationInput =
-    filters.sort === "newest"
-      ? { releaseDate: "desc" }
-      : filters.sort === "trending" || !filters.sort
-      ? { baseTrendScore: "desc" }
-      : { createdAt: "desc" }; // price sorts handled client-side after fetch below
-
   const [total, products] = await Promise.all([
     db.product.count({ where }),
     db.product.findMany({
       where,
-      orderBy,
+      orderBy: browseOrderBy(filters.sort),
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
+        // The cheapest listing that matches the filters, for the card's price.
         listings: { where: listingWhere, orderBy: { price: "asc" }, take: 1 },
         trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+        _count: { select: { listings: { where: listingWhere } } },
       },
     }),
   ]);
 
-  let cards: ProductCardData[] = products.map((p) => ({
+  const cards: ProductCardData[] = products.map((p) => ({
     slug: p.slug,
     name: p.name,
     brand: p.brand,
     images: p.images,
     fromPrice: p.listings[0]?.price ?? null,
     trendScore: p.trendHistory[0]?.score ?? p.baseTrendScore,
-    listingCount: p.listings.length,
+    listingCount: p._count.listings,
   }));
-
-  if (filters.sort === "price_asc") {
-    cards = [...cards].sort((a, b) => (a.fromPrice ?? Infinity) - (b.fromPrice ?? Infinity));
-  } else if (filters.sort === "price_desc") {
-    cards = [...cards].sort((a, b) => (b.fromPrice ?? 0) - (a.fromPrice ?? 0));
-  }
 
   return { products: cards, total, page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)) };
 }
@@ -142,6 +150,7 @@ export async function getRelatedProducts(categoryId: string, excludeProductId: s
     include: {
       listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
       trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+      _count: { select: { listings: { where: { status: "ACTIVE" } } } },
     },
   });
   return products.map((p) => ({
@@ -151,6 +160,6 @@ export async function getRelatedProducts(categoryId: string, excludeProductId: s
     images: p.images,
     fromPrice: p.listings[0]?.price ?? null,
     trendScore: p.trendHistory[0]?.score ?? p.baseTrendScore,
-    listingCount: p.listings.length,
+    listingCount: p._count.listings,
   }));
 }

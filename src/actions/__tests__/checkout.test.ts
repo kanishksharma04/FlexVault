@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
 import { submitOrder } from "../checkout";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { toPaise } from "@/lib/money";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
@@ -32,6 +33,7 @@ const { mockDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
@@ -370,5 +372,15 @@ describe("submitOrder", () => {
 
     expect(result.success).toBe(true);
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "l1" }, data: { status: "SOLD" } });
+    // Sold out: the product's lowest ask moves, inside the checkout transaction.
+    expect(refreshLowestAsk).toHaveBeenCalledWith("p1", mockDb);
+  });
+
+  it("leaves the lowest ask alone while units remain", async () => {
+    signInAs(session);
+    mockListing({ ...fixed, quantityAfterClaim: 2 });
+
+    expect((await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }))).success).toBe(true);
+    expect(refreshLowestAsk).not.toHaveBeenCalled();
   });
 });

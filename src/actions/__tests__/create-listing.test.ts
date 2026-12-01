@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { createListing } from "../create-listing";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { isOwnUploadUrl } from "@/lib/uploads";
 import { toPaise } from "@/lib/money";
 import { MAX_LISTING_PRICE_INR } from "@/lib/business/constants";
@@ -20,6 +21,7 @@ const { mockDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -92,6 +94,7 @@ describe("createListing", () => {
 
     expect(result).toEqual({ success: true, listingId: "listing1" });
     expect(mockDb.listing.create).toHaveBeenCalledTimes(1);
+    expect(refreshLowestAsk).toHaveBeenCalledWith("prod1");
     expect(mockDb.authenticationRecord.create).not.toHaveBeenCalled();
     expect(mockDb.listing.create).toHaveBeenCalledWith(
       expect.objectContaining({

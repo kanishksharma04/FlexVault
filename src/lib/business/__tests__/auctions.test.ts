@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Prisma } from "@prisma/client";
 import { sendEmail } from "@/lib/email";
 import { settleAuction, settleEndedAuctions } from "../auctions";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { toPaise } from "@/lib/money";
 
 const { mockDb } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const { mockDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 // after() is queued, not run, so tests can check the email waits for it.
@@ -110,6 +112,7 @@ describe("settleAuction", () => {
       where: { id: "auction1" },
       data: { status: "SOLD", quantity: 0 },
     });
+    expect(refreshLowestAsk).toHaveBeenCalledWith("product1", mockDb);
     // The market records the sale at the winning bid, when the auction closed.
     expect(mockDb.pricePoint.create).toHaveBeenCalledWith({
       data: { productId: "product1", price: toPaise(15_000), recordedAt: ENDED },
@@ -165,6 +168,7 @@ describe("settleAuction", () => {
     expect(await settleAuction("auction1", NOW)).toEqual({ outcome: "unsold" });
 
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "auction1" }, data: { status: "ARCHIVED" } });
+    expect(refreshLowestAsk).toHaveBeenCalledWith("product1", mockDb);
     expect(mockDb.order.create).not.toHaveBeenCalled();
     expect(mockDb.bid.update).not.toHaveBeenCalled();
     expect(mockDb.pricePoint.create).not.toHaveBeenCalled();

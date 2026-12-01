@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
 import { reviewAuthentication } from "../authentication";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 
 const mockAuth = auth as unknown as Mock;
 
@@ -15,6 +16,7 @@ const { mockDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
@@ -37,6 +39,7 @@ function mockPendingRecord(overrides: { sellerEmail: string | null; sellerName: 
   mockDb.authenticationRecord.findUnique.mockResolvedValue({
     listingId: "listing1",
     listing: {
+      productId: "product1",
       seller: { email: overrides.sellerEmail, name: overrides.sellerName },
       product: { name: overrides.productName },
     },
@@ -137,6 +140,8 @@ describe("reviewAuthentication", () => {
 
     expect(result.success).toBe(true);
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "listing1" }, data: { status: "ACTIVE" } });
+    // Now on sale: refresh the product's lowest ask in the same transaction.
+    expect(refreshLowestAsk).toHaveBeenCalledWith("product1", mockDb);
     // Sent from after(), once the response is done.
     expect(sendEmail).not.toHaveBeenCalled();
     await runAfterTasks();

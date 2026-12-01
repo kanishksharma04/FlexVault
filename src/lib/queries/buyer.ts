@@ -73,6 +73,7 @@ export async function getBuyerWatchlist(userId: string) {
         include: {
           listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
           trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+          _count: { select: { listings: { where: { status: "ACTIVE" } } } },
         },
       },
     },

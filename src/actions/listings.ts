@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { isPositivePaise } from "@/lib/money";
+import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 
 async function assertOwnsListing(listingId: string) {
   const user = await getCurrentUser();
@@ -41,6 +42,7 @@ export async function updateListing(listingId: string, data: { price?: number; q
       ...(data.quantity !== undefined ? { quantity: data.quantity } : {}),
     },
   });
+  await refreshLowestAsk(listing.productId);
   revalidatePath("/dashboard/seller/listings");
   return { success: true };
 }
@@ -53,6 +55,7 @@ export async function archiveListing(listingId: string) {
     where: { id: listingId },
     data: { archivedAt: new Date(), status: "ARCHIVED" },
   });
+  await refreshLowestAsk(listing.productId);
   revalidatePath("/dashboard/seller/listings");
   return { success: true };
 }

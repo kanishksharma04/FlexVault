@@ -522,6 +522,13 @@ async function main() {
   }
 
   // ── Blog posts ───────────────────────────────────────────────────────
+  // Product.lowestAsk: the cheapest ACTIVE listing, as refreshLowestAsk
+  // (src/lib/business/lowest-ask.ts) keeps it in the app.
+  await db.$executeRaw`
+    UPDATE "Product" p SET "lowestAsk" = (
+      SELECT MIN(l."price") FROM "Listing" l WHERE l."productId" = p."id" AND l."status" = 'ACTIVE'
+    )`;
+
   console.log("Seeding blog posts...");
   const BLOG_COVER_OVERRIDES: Record<string, string> = {
     "Top 5 Drops This Month": "/images/blog-top-5-drops.jpg",

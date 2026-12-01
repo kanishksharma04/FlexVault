@@ -102,6 +102,7 @@ export async function getMarketGrid(limit = 12, categorySlug?: string): Promise<
     include: {
       listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
       trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
+      _count: { select: { listings: { where: { status: "ACTIVE" } } } },
     },
   });
   const now = new Date();
@@ -116,7 +117,7 @@ export async function getMarketGrid(limit = 12, categorySlug?: string): Promise<
       images: p.images,
       fromPrice: p.listings[0]?.price ?? null,
       trendScore: p.trendHistory[0]?.score ?? p.baseTrendScore,
-      listingCount: p.listings.length,
+      listingCount: p._count.listings,
       priceChangePercent: movement?.changePercent ?? null,
     };
   });

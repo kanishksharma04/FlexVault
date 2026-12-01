@@ -156,6 +156,14 @@ async function main(config: FullConfig) {
     });
   }
 
+  // Keep Product.lowestAsk (browse's price sort) in step with the fixture
+  // listings written above, as refreshLowestAsk does in the app.
+  await db.$executeRaw`
+    UPDATE "Product" p SET "lowestAsk" = (
+      SELECT MIN(l."price") FROM "Listing" l WHERE l."productId" = p."id" AND l."status" = 'ACTIVE'
+    )
+    WHERE p."id" IN (${checkoutProduct.id}, ${auctionProduct.id})`;
+
   await db.$disconnect();
 
   // Locally the tests run against `next dev` (CI runs a production build, see
