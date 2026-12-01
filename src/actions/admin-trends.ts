@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { HYPE_TICKER_TAG } from "@/lib/queries/trend";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
+import { recomputeTrendScores } from "@/lib/business/trend-job";
 
 export async function updateTrendWeights(formData: FormData) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
@@ -36,20 +37,40 @@ export async function overrideTrendScore(productId: string, score: number, reaso
   if (!Number.isFinite(score) || score < 0 || score > 100) {
     return { error: "Score must be a number between 0 and 100." };
   }
+  if (typeof productId !== "string" || !productId) return { error: "Pick a product." };
+  const product = await db.product.findUnique({ where: { id: productId }, select: { archivedAt: true } });
+  if (!product || product.archivedAt) return { error: "That product no longer exists." };
 
-  await db.trendScore.create({
-    data: {
-      productId,
-      score,
-      mentionVelocity: score,
-      sentimentScore: score,
-      engagementGrowth: score,
-      reasonSummary: reasonSummary || "Manually adjusted by admin",
-    },
-  });
+  // Keep baseTrendScore (which browse sorts and filters on) in step with
+  // the latest score, as the recompute job does.
+  await db.$transaction([
+    db.trendScore.create({
+      data: {
+        productId,
+        score,
+        mentionVelocity: score,
+        sentimentScore: score,
+        engagementGrowth: score,
+        reasonSummary: reasonSummary || "Manually adjusted by admin",
+      },
+    }),
+    db.product.update({ where: { id: productId }, data: { baseTrendScore: score } }),
+  ]);
 
   revalidatePath("/dashboard/admin/trends");
   revalidatePath("/trend");
   updateTag(HYPE_TICKER_TAG);
   return { success: true };
+}
+
+/** Run the daily trend recompute now (see recomputeTrendScores). */
+export async function recomputeTrendsNow(): Promise<{ error: string } | { success: true; products: number }> {
+  if (!(await assertAdmin())) return { error: "Not authorized." };
+
+  const { products } = await recomputeTrendScores();
+
+  revalidatePath("/dashboard/admin/trends");
+  revalidatePath("/trend");
+  updateTag(HYPE_TICKER_TAG);
+  return { success: true, products };
 }

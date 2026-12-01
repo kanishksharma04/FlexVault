@@ -240,7 +240,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
 | `NEXT_PUBLIC_SITE_URL` | No | The site's public origin, used for links in emails, certificate QR codes (which open `/verify/<listingId>`), the sitemap and structured data. Defaults to `https://flex-vault.vercel.app`. It's built into the app, so redeploy after changing it |
 | `CONTACT_INBOX` | No | The address contact form messages are emailed to, with the sender as Reply-To. Leave blank and messages are logged to the console instead |
-| `CRON_SECRET` | In production | Protects `/api/cron/settle-auctions`, which Vercel Cron calls once a day (see `vercel.json`) to close ended auctions. Without it the endpoint refuses every request. Ended auctions are also settled whenever their product page is viewed |
+| `CRON_SECRET` | In production | Protects the daily Vercel Cron jobs in `vercel.json`: `/api/cron/settle-auctions` closes ended auctions, and `/api/cron/recompute-trends` rescores every product from the last week's watchlist adds, bids, orders and disputes. Without it both endpoints refuse every request. Ended auctions are also settled whenever their product page is viewed, and admins can recompute trends from `/dashboard/admin/trends` |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need
 `DATABASE_URL`, `AUTH_SECRET`, and `NEXTAUTH_URL` to run the app — every optional feature above
@@ -426,9 +426,9 @@ Nothing else about the app is tied to Vercel specifically:
 
 1. Set up a PostgreSQL database and set `DATABASE_URL`.
 2. Set `AUTH_SECRET` and `NEXTAUTH_URL` (your live site's URL).
-   Also set `CRON_SECRET` (16+ random characters) so the daily auction-settlement cron in
-   `vercel.json` is accepted. On the Hobby plan Vercel runs it once a day, some time between 00:00
-   and 00:59 IST.
+   Also set `CRON_SECRET` (16+ random characters) so the daily crons in `vercel.json` (auction
+   settlement and trend recompute) are accepted. On the Hobby plan Vercel runs each once a day,
+   some time within the hour after its scheduled time (00:00 and 00:15 IST).
 3. Optionally connect Vercel Blob (`BLOB_READ_WRITE_TOKEN`), Upstash Redis
    (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), and Resend (`RESEND_API_KEY` /
    `EMAIL_FROM`) for uploads that survive redeploys, rate limiting, and real order/bid/authentication

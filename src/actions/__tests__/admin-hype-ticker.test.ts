@@ -5,10 +5,15 @@ import { archiveProduct, updateProduct } from "../admin-products";
 import { overrideTrendScore } from "../admin-trends";
 
 const { mockDb } = vi.hoisted(() => ({
-  mockDb: { product: { update: vi.fn() }, trendScore: { create: vi.fn() } },
+  mockDb: {
+    product: { update: vi.fn(), findUnique: vi.fn() },
+    trendScore: { create: vi.fn() },
+    $transaction: vi.fn(),
+  },
 }));
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth-guards", () => ({ assertAdmin: vi.fn() }));
+vi.mock("@/lib/business/trend-job", () => ({ recomputeTrendScores: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 
 const mockAssertAdmin = assertAdmin as unknown as Mock;
@@ -16,6 +21,8 @@ const mockAssertAdmin = assertAdmin as unknown as Mock;
 beforeEach(() => {
   vi.clearAllMocks();
   mockAssertAdmin.mockResolvedValue({ id: "admin1", role: "ADMIN" });
+  mockDb.product.findUnique.mockResolvedValue({ archivedAt: null });
+  mockDb.$transaction.mockResolvedValue([]);
 });
 
 describe("admin edits refresh the cached hype ticker", () => {
