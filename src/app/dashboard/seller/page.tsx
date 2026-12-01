@@ -9,7 +9,8 @@ import { TierProgress } from "@/components/dashboard/tier-progress";
 import { SalesBarChart } from "@/components/dashboard/sales-bar-chart";
 import { formatINR } from "@/lib/money";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function SellerOverviewPage() {
   const session = await auth();

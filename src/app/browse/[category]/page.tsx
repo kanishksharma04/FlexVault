@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PackageX } from "lucide-react";
-import { db } from "@/lib/db";
-import { getFilteredProducts, getBrowseFacets } from "@/lib/queries/browse";
+import { getCachedBrowseFacets, getCachedCategory, getCachedFilteredProducts } from "@/lib/queries/cached";
+import type { BrowseFilters } from "@/lib/queries/browse";
 import type { Condition } from "@prisma/client";
 import { ProductCard } from "@/components/vault/product-card";
 import { EmptyState } from "@/components/vault/empty-state";
@@ -16,8 +17,7 @@ import {
   PaginationNext,
 } from "@/components/ui/pagination";
 import { MAX_PAISE, toPaise } from "@/lib/money";
-
-export const dynamic = "force-dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
   params: Promise<{ category: string }>;
@@ -49,14 +49,10 @@ function rupeesToPaise(rupees: number | undefined): number | undefined {
   return rupees === undefined ? undefined : Math.min(toPaise(rupees), MAX_PAISE);
 }
 
-export default async function BrowseCategoryPage({ params, searchParams }: Props) {
-  const { category: categorySlug } = await params;
-  const sp = await searchParams;
+type SearchParams = Record<string, string | string[] | undefined>;
 
-  const category = await db.category.findUnique({ where: { slug: categorySlug } });
-  if (!category) notFound();
-
-  const filters = {
+function filtersFrom(categorySlug: string, sp: SearchParams): BrowseFilters {
+  return {
     categorySlug,
     brands: toArray(sp.brand),
     sizes: toArray(sp.size),
@@ -67,70 +63,110 @@ export default async function BrowseCategoryPage({ params, searchParams }: Props
     sort: (sp.sort as "trending" | "price_asc" | "price_desc" | "newest") ?? "trending",
     page: toPositiveNumber(sp.page) ?? 1,
   };
+}
 
-  const [{ products, total, page, pageCount }, facets] = await Promise.all([
-    getFilteredProducts(filters),
-    getBrowseFacets(categorySlug),
-  ]);
+/**
+ * The category heading and filter options are the same for every visitor
+ * and come from cached reads, so they're part of the prerendered page; the
+ * filtered results depend on the query string and stream in per request
+ * (from the cached getCachedFilteredProducts, keyed by the filters).
+ */
+export default async function BrowseCategoryPage({ params, searchParams }: Props) {
+  const { category: categorySlug } = await params;
+
+  const [category, facets] = await Promise.all([getCachedCategory(categorySlug), getCachedBrowseFacets(categorySlug)]);
+  if (!category) notFound();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <div className="mb-8 flex flex-col gap-1">
         <p className="font-mono text-xs uppercase tracking-widest text-acid">Browse</p>
         <h1 className="font-display text-4xl tracking-wide">{category.name.toUpperCase()}</h1>
-        <p className="font-mono text-xs text-muted-foreground">{total} authenticated listings</p>
+        <Suspense fallback={<Skeleton className="h-4 w-40" />}>
+          <ListingTotal categorySlug={categorySlug} searchParams={searchParams} />
+        </Suspense>
       </div>
 
       <div className="flex flex-col gap-8 lg:flex-row">
-        <FilterSidebar brands={facets.brands} sizes={facets.sizes} />
+        <Suspense fallback={<div className="hidden w-56 shrink-0 lg:block" />}>
+          <FilterSidebar brands={facets.brands} sizes={facets.sizes} />
+        </Suspense>
 
         <div className="flex-1">
-          <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Showing {products.length} of {total}
-            </p>
-            <SortSelect />
-          </div>
-
-          {products.length === 0 ? (
-            <EmptyState
-              icon={PackageX}
-              title="NOTHING HERE — YET"
-              description="No listings match those filters. Try widening your search."
-            />
-          ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-              {products.map((p) => (
-                <ProductCard key={p.slug} product={p} />
-              ))}
-            </div>
-          )}
-
-          {pageCount > 1 && (
-            <Pagination className="mt-10">
-              <PaginationContent>
-                {page > 1 && (
-                  <PaginationItem>
-                    <PaginationPrevious href={pageHref(sp, page - 1)} />
-                  </PaginationItem>
-                )}
-                {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
-                  <PaginationItem key={p}>
-                    <PaginationLink href={pageHref(sp, p)} isActive={p === page}>
-                      {p}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))}
-                {page < pageCount && (
-                  <PaginationItem>
-                    <PaginationNext href={pageHref(sp, page + 1)} />
-                  </PaginationItem>
-                )}
-              </PaginationContent>
-            </Pagination>
-          )}
+          <Suspense fallback={<ResultsSkeleton />}>
+            <BrowseResults categorySlug={categorySlug} searchParams={searchParams} />
+          </Suspense>
         </div>
       </div>
     </div>
+  );
+}
+
+async function ListingTotal({ categorySlug, searchParams }: { categorySlug: string; searchParams: Promise<SearchParams> }) {
+  const { total } = await getCachedFilteredProducts(filtersFrom(categorySlug, await searchParams));
+  return <p className="font-mono text-xs text-muted-foreground">{total} authenticated listings</p>;
+}
+
+function ResultsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" aria-hidden>
+      {Array.from({ length: 8 }).map((_, i) => (
+        <Skeleton key={i} className="aspect-square w-full" />
+      ))}
+    </div>
+  );
+}
+
+async function BrowseResults({ categorySlug, searchParams }: { categorySlug: string; searchParams: Promise<SearchParams> }) {
+  const sp = await searchParams;
+  const { products, total, page, pageCount } = await getCachedFilteredProducts(filtersFrom(categorySlug, sp));
+
+  return (
+    <>
+      <div className="mb-4 flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Showing {products.length} of {total}
+        </p>
+        <SortSelect />
+      </div>
+
+      {products.length === 0 ? (
+        <EmptyState
+          icon={PackageX}
+          title="NOTHING HERE — YET"
+          description="No listings match those filters. Try widening your search."
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+          {products.map((p) => (
+            <ProductCard key={p.slug} product={p} />
+          ))}
+        </div>
+      )}
+
+      {pageCount > 1 && (
+        <Pagination className="mt-10">
+          <PaginationContent>
+            {page > 1 && (
+              <PaginationItem>
+                <PaginationPrevious href={pageHref(sp, page - 1)} />
+              </PaginationItem>
+            )}
+            {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
+              <PaginationItem key={p}>
+                <PaginationLink href={pageHref(sp, p)} isActive={p === page}>
+                  {p}
+                </PaginationLink>
+              </PaginationItem>
+            ))}
+            {page < pageCount && (
+              <PaginationItem>
+                <PaginationNext href={pageHref(sp, page + 1)} />
+              </PaginationItem>
+            )}
+          </PaginationContent>
+        </Pagination>
+      )}
+    </>
   );
 }

@@ -6,7 +6,8 @@ import { ListingsTable } from "@/components/dashboard/listings-table";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function SellerListingsPage() {
   const session = await auth();

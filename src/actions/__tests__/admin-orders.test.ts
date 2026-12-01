@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import type { OrderStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
+import { updateTag } from "next/cache";
 import { cancelPendingPayout, onOrderDelivered } from "@/lib/business/delivery";
 import { updateOrderStatus, resolveDispute } from "../admin-orders";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
@@ -20,7 +21,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/business/delivery", () => ({ onOrderDelivered: vi.fn(), cancelPendingPayout: vi.fn() }));
 
 const adminToken = {
@@ -94,6 +95,7 @@ describe("updateOrderStatus", () => {
     mockOrder("AUTHENTICATED");
 
     expect(await updateOrderStatus("order1", "SHIPPED")).toEqual({ success: true });
+    expect(updateTag).not.toHaveBeenCalled(); // nothing public changed
 
     expect(mockDb.order.updateMany).toHaveBeenCalledWith({
       where: { id: "order1", status: "AUTHENTICATED" },
@@ -165,6 +167,7 @@ describe("updateOrderStatus", () => {
       });
       // Back on sale, so the product's lowest ask may drop.
       expect(refreshLowestAsk).toHaveBeenCalledWith("product1", expect.anything());
+      expect(updateTag).toHaveBeenCalledWith("catalog");
     });
 
     it("doesn't double count a listing sold before quantity was tracked", async () => {

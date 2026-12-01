@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 import { VERIFY_EMAIL_FIRST, getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { rateLimitAction } from "@/lib/rate-limit";
@@ -154,5 +155,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
   }
 
   revalidatePath("/dashboard/buyer");
+  // Stock, lowest asks and the price history changed on every product bought.
+  expireTags(CATALOG_TAG);
   return { success: true, orderIds };
 }

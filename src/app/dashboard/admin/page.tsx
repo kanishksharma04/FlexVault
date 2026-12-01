@@ -7,7 +7,8 @@ import { formatINR } from "@/lib/money";
 import { requirePageRole } from "@/lib/auth-guards";
 import { canAccessPath } from "@/lib/route-access";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function AdminOverviewPage() {
   const user = await requirePageRole("ADMIN", "AUTHENTICATOR");

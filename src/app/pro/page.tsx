@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Crown, Check } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { getRequestSession } from "@/lib/request-session";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { Button } from "@/components/ui/button";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
 import { ProDemoNote } from "@/components/vault/pro-demo-note";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,
@@ -14,9 +16,7 @@ const PERKS = [
   "Priority authentication queue placement",
 ];
 
-export default async function ProPage() {
-  const session = await auth();
-
+export default function ProPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center sm:px-6">
       <Crown className="mx-auto size-8 text-gold" />
@@ -34,18 +34,26 @@ export default async function ProPage() {
       </ul>
 
       <div className="mt-8">
-        {session?.user?.role === "SELLER" ? (
-          <Button asChild size="lg">
-            <Link href="/dashboard/seller/pro">{session.user.isProMember ? "Manage Membership" : "Upgrade to Pro (demo, free)"}</Link>
-          </Button>
-        ) : session?.user ? (
-          <p className="text-sm text-muted-foreground">Pro is for seller accounts. Its perks apply to selling.</p>
-        ) : (
-          <Button asChild size="lg">
-            <Link href="/signup">Create a seller account to upgrade</Link>
-          </Button>
-        )}
+        {/* The only per-visitor part: which button to show depends on the session. */}
+        <Suspense fallback={<Skeleton className="mx-auto h-10 w-64" />}>
+          <ProCta />
+        </Suspense>
       </div>
     </div>
+  );
+}
+
+async function ProCta() {
+  const session = await getRequestSession();
+  return session?.user?.role === "SELLER" ? (
+    <Button asChild size="lg">
+      <Link href="/dashboard/seller/pro">{session.user.isProMember ? "Manage Membership" : "Upgrade to Pro (demo, free)"}</Link>
+    </Button>
+  ) : session?.user ? (
+    <p className="text-sm text-muted-foreground">Pro is for seller accounts. Its perks apply to selling.</p>
+  ) : (
+    <Button asChild size="lg">
+      <Link href="/signup">Create a seller account to upgrade</Link>
+    </Button>
   );
 }

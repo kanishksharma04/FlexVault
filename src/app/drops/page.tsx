@@ -1,15 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { PackageOpen } from "lucide-react";
-import { db } from "@/lib/db";
+import { getCachedDrops } from "@/lib/queries/cached";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { EmptyState } from "@/components/vault/empty-state";
 import { Badge } from "@/components/ui/badge";
 
-export const dynamic = "force-dynamic";
-
 export default async function DropsPage() {
-  const drops = await db.drop.findMany({ orderBy: { dropDate: "desc" } });
+  const drops = await getCachedDrops();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
+import { updateTag } from "next/cache";
 import { reviewAuthentication } from "../authentication";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 
@@ -18,7 +19,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 // after() is queued, not run, so tests can check the email waits for it.
@@ -129,6 +130,7 @@ describe("reviewAuthentication", () => {
 
     await expect(reviewAuthentication("rec1", "APPROVED", "")).rejects.toThrow("connection lost");
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
     expect(afterTasks).toHaveLength(0);
   });
 
@@ -140,8 +142,10 @@ describe("reviewAuthentication", () => {
 
     expect(result.success).toBe(true);
     expect(mockDb.listing.update).toHaveBeenCalledWith({ where: { id: "listing1" }, data: { status: "ACTIVE" } });
-    // Now on sale: refresh the product's lowest ask in the same transaction.
+    // Now on sale: refresh the product's lowest ask in the same transaction,
+    // and expire the cached catalog so the listing shows.
     expect(refreshLowestAsk).toHaveBeenCalledWith("product1", mockDb);
+    expect(updateTag).toHaveBeenCalledWith("catalog");
     // Sent from after(), once the response is done.
     expect(sendEmail).not.toHaveBeenCalled();
     await runAfterTasks();

@@ -19,7 +19,7 @@ export function WatchlistGrid({ items }: { items: (ProductCardData & { productId
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
-                await toggleWatchlist(item.productId, item.slug);
+                await toggleWatchlist(item.productId);
                 toast.success("Removed from watchlist.");
                 router.refresh();
               })

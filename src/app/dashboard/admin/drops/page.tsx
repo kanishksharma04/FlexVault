@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { DropsTable } from "@/components/admin/drops-table";
 import { requirePageRole } from "@/lib/auth-guards";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function AdminDropsPage() {
   await requirePageRole("ADMIN");

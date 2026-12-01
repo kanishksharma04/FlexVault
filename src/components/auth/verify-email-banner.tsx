@@ -1,9 +1,9 @@
-import { auth } from "@/lib/auth";
+import { getRequestSession } from "@/lib/request-session";
 import { ResendVerificationButton } from "./resend-verification-button";
 
 /** Shown to signed-in users who haven't verified their email yet. */
 export async function VerifyEmailBanner() {
-  const session = await auth();
+  const session = await getRequestSession();
   if (!session?.user || session.user.isEmailVerified) return null;
 
   return (

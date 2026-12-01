@@ -31,6 +31,9 @@ const NAV: DashboardNavItem[] = [
   { href: "/dashboard/admin/blog", label: "Editorial", icon: <Newspaper className={iconClass} /> },
 ];
 
+// Checks the role on every request before rendering anything (no prerendered shell).
+export const instant = false;
+
 export default async function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageRole("ADMIN", "AUTHENTICATOR");
   // Only show the sections this role can open; each page checks again itself.

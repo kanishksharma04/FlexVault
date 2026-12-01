@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/money";
 import { ShipOrderButton } from "@/components/dashboard/ship-order-button";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function SellerOrdersPage() {
   const session = await auth();

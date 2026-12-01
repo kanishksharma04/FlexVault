@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 import { CategoryPhase } from "@prisma/client";
 
 export type CategoryFormState = { error?: string; success?: boolean };
@@ -26,6 +27,7 @@ export async function createCategory(_prev: CategoryFormState, formData: FormDat
 
   await db.category.create({ data: { name, slug, phase, parentId } });
   revalidatePath("/dashboard/admin/categories");
+  expireTags(CATALOG_TAG); // category names and counts on home and browse
   return { success: true };
 }
 
@@ -48,6 +50,7 @@ export async function updateCategory(id: string, data: { name?: string; phase?: 
     },
   });
   revalidatePath("/dashboard/admin/categories");
+  expireTags(CATALOG_TAG); // category names and counts on home and browse
   return { success: true };
 }
 
@@ -57,5 +60,6 @@ export async function deleteCategory(id: string) {
   if (productCount > 0) return { error: "Cannot delete a category with products. Reassign or archive them first." };
   await db.category.delete({ where: { id } });
   revalidatePath("/dashboard/admin/categories");
+  expireTags(CATALOG_TAG); // category names and counts on home and browse
   return { success: true };
 }

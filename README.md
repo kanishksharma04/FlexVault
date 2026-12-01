@@ -112,6 +112,18 @@ writes). Forms call Server Actions directly. The only place the app fetches data
 side is for things that need to feel instant while typing — live search, price suggestions while
 listing an item, and a product picker.
 
+**Caching:** the app runs with Cache Components (`cacheComponents` in `next.config.ts`). Public
+pages (home, browse, product, trend, market, blog, drops and the marketing pages) are prerendered
+from cached reads in [src/lib/queries/cached.ts](src/lib/queries/cached.ts) and served from the
+cache. Only the parts that depend on the visitor stream in per request behind `<Suspense>`: the
+header's account menu, the verify-email banner, a product's watchlist button, and anything driven by
+the query string (browse filters, the trend/market category). Each cached read has a tag (see
+[src/lib/cache-tags.ts](src/lib/cache-tags.ts)), and every Server Action or cron that changes the
+data behind it expires that tag, so edits show at once. Without an edit, catalog data refreshes
+within an hour, blog posts and drops within a day, and the hype ticker within a minute. Dashboards,
+checkout, sell and the auth pages render per request. `next build` prerenders against the database
+in `DATABASE_URL`, so the build needs a reachable database with the schema applied.
+
 **Why the security check happens twice:** the app blocks access to `/dashboard/*`, `/sell`, and
 `/checkout` for the wrong role right at the door (in `src/proxy.ts`), which makes the UI feel
 correct immediately. But that check alone isn't trusted for security — every Server Action that

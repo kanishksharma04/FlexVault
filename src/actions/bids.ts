@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { expireTags, productTag } from "@/lib/cache-tags";
 import { Prisma } from "@prisma/client";
 import { VERIFY_EMAIL_FIRST, getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
@@ -29,7 +29,6 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
   const listingId = String(formData.get("listingId") ?? "");
   // The form takes rupees; everything past this point is integer paise.
   const amount = toPaise(Number(formData.get("amount")));
-  const productSlug = String(formData.get("productSlug") ?? "");
 
   if (!listingId || !isPositivePaise(amount)) {
     return { error: "Enter a valid bid amount." };
@@ -40,7 +39,7 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
   // succeed — Postgres aborts the loser with a serialization failure (P2034)
   // instead of silently accepting two "highest" bids.
   type Outcome =
-    | { success: true; outbidNotice: OutbidNotice; productName: string }
+    | { success: true; outbidNotice: OutbidNotice; productName: string; productSlug: string }
     | { success: false; error: string };
 
   let outcome: Outcome;
@@ -55,7 +54,7 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
               take: 1,
               include: { bidder: { select: { id: true, name: true, email: true } } },
             },
-            product: { select: { name: true } },
+            product: { select: { name: true, slug: true } },
           },
         });
 
@@ -90,7 +89,7 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
             ? { email: previousTop.bidder.email, name: previousTop.bidder.name || "there" }
             : null;
 
-        return { success: true, outbidNotice, productName: listing.product.name };
+        return { success: true, outbidNotice, productName: listing.product.name, productSlug: listing.product.slug };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
@@ -103,11 +102,12 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
 
   if (!outcome.success) return { error: outcome.error };
 
-  if (productSlug) revalidatePath(`/product/${productSlug}`);
+  // The new top bid shows on the product page (and nowhere else that's cached).
+  expireTags(productTag(outcome.productSlug));
   if (outcome.outbidNotice) {
     const message = {
       to: outcome.outbidNotice.email,
-      ...outbidEmail({ bidderName: outcome.outbidNotice.name, productName: outcome.productName, newTopBid: amount, productSlug }),
+      ...outbidEmail({ bidderName: outcome.outbidNotice.name, productName: outcome.productName, newTopBid: amount, productSlug: outcome.productSlug }),
     };
     after(() => sendEmail(message));
   }

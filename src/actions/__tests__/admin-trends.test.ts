@@ -14,7 +14,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth-guards", () => ({ assertAdmin: vi.fn() }));
 vi.mock("@/lib/business/trend-job", () => ({ recomputeTrendScores: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 
 const mockAssertAdmin = assertAdmin as unknown as Mock;
 
@@ -31,7 +31,8 @@ describe("recomputeTrendsNow", () => {
     expect(await recomputeTrendsNow()).toEqual({ success: true, products: 42 });
     expect(recomputeTrendScores).toHaveBeenCalledTimes(1);
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard/admin/trends");
-    expect(revalidatePath).toHaveBeenCalledWith("/trend");
+    // Scores show on every product card, /trend and the ticker.
+    expect(updateTag).toHaveBeenCalledWith("catalog");
     expect(updateTag).toHaveBeenCalledWith("hype-ticker");
   });
 

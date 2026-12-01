@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
+import { updateTag } from "next/cache";
 import { placeBid } from "../bids";
 import { toPaise } from "@/lib/money";
 
@@ -22,7 +23,7 @@ const { mockDb } = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimitAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
@@ -59,7 +60,7 @@ function mockActiveAuction(overrides: {
     status: "ACTIVE",
     price: overrides.price,
     auctionEndsAt: overrides.auctionEndsAt ?? null,
-    product: { name: "Air Jordan 1 Retro" },
+    product: { name: "Air Jordan 1 Retro", slug: "air-jordan-1-retro" },
     bids:
       overrides.topBid !== undefined
         ? [
@@ -165,9 +166,12 @@ describe("placeBid", () => {
     mockDb.bid.updateMany.mockResolvedValue({ count: 1 });
     mockDb.bid.create.mockResolvedValue({ id: "bid1" });
 
-    const result = await placeBid({}, formData({ listingId: "l1", amount: "1100", productSlug: "some-sneaker" }));
+    // A slug in the form is ignored: the product comes from the listing.
+    const result = await placeBid({}, formData({ listingId: "l1", amount: "1100", productSlug: "some-other-product" }));
 
     expect(result.success).toBe(true);
+    // The new top bid shows only on that product's (cached) page.
+    expect(vi.mocked(updateTag).mock.calls).toEqual([["product:air-jordan-1-retro"]]);
     expect(mockDb.bid.updateMany).toHaveBeenCalledWith({
       where: { listingId: "l1", status: "ACTIVE" },
       data: { status: "OUTBID" },
@@ -185,6 +189,7 @@ describe("placeBid", () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "priya@flexvault.in", subject: expect.stringMatching(/outbid/i) })
     );
+    expect(vi.mocked(sendEmail).mock.calls[0][0].html).toContain("/product/air-jordan-1-retro");
   });
 
   it("doesn't email an outbid notice when the previous top bidder has no email on file", async () => {

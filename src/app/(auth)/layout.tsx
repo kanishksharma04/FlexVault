@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 
+// Login, signup and the token pages read the query string and session per request.
+export const instant = false;
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-16">

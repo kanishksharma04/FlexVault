@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
 import { mockProductImages } from "@/lib/mock-image";
+import { DROPS_TAG, expireTags } from "@/lib/cache-tags";
 
 export type DropFormState = { error?: string; success?: boolean };
 
@@ -32,6 +33,7 @@ export async function createDrop(_prev: DropFormState, formData: FormData): Prom
   });
 
   revalidatePath("/dashboard/admin/drops");
+  expireTags(DROPS_TAG); // /drops, each drop page and the drop on home
   return { success: true };
 }
 
@@ -39,6 +41,7 @@ export async function toggleDropActive(id: string, isActive: boolean) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
   await db.drop.update({ where: { id }, data: { isActive } });
   revalidatePath("/dashboard/admin/drops");
+  expireTags(DROPS_TAG); // /drops, each drop page and the drop on home
   return { success: true };
 }
 
@@ -46,6 +49,7 @@ export async function deleteDrop(id: string) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
   await db.drop.delete({ where: { id } });
   revalidatePath("/dashboard/admin/drops");
+  expireTags(DROPS_TAG); // /drops, each drop page and the drop on home
   return { success: true };
 }
 
@@ -57,6 +61,7 @@ export async function addFeaturedProduct(dropId: string, productId: string) {
     create: { dropId, productId },
   });
   revalidatePath("/dashboard/admin/drops");
+  expireTags(DROPS_TAG); // /drops, each drop page and the drop on home
   return { success: true };
 }
 
@@ -64,5 +69,6 @@ export async function removeFeaturedProduct(dropProductId: string) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
   await db.dropProduct.delete({ where: { id: dropProductId } });
   revalidatePath("/dashboard/admin/drops");
+  expireTags(DROPS_TAG); // /drops, each drop page and the drop on home
   return { success: true };
 }

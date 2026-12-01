@@ -4,7 +4,8 @@ import { getBuyerWatchlist } from "@/lib/queries/buyer";
 import { EmptyState } from "@/components/vault/empty-state";
 import { WatchlistGrid } from "@/components/dashboard/watchlist-grid";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function WatchlistPage() {
   const session = await auth();

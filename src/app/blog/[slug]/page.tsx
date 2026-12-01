@@ -1,23 +1,21 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
+import { getCachedBlogPost } from "@/lib/queries/cached";
 import { FallbackImage } from "@/components/ui/fallback-image";
-
-export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const post = await db.blogPost.findUnique({ where: { slug } });
-  if (!post) return {};
+  const post = await getCachedBlogPost(slug);
+  if (!post || !post.publishedAt) return {};
   return { title: `${post.title} | Flex Vault Editorial`, description: post.excerpt };
 }
 
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
-  const post = await db.blogPost.findUnique({ where: { slug }, include: { author: { select: { name: true } } } });
+  const post = await getCachedBlogPost(slug);
   if (!post || !post.publishedAt) notFound();
 
   return (

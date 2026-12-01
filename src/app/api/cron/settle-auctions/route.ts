@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { settleEndedAuctions } from "@/lib/business/auctions";
 import { isCronAuthorized } from "@/lib/cron-auth";
-
-// Never cache: each call settles whatever has ended since the last one.
-export const dynamic = "force-dynamic";
+import { CATALOG_TAG, revalidateTags } from "@/lib/cache-tags";
 
 /**
+ * Runs on every call (reading the Authorization header keeps it out of the
+ * prerender), so each call settles whatever has ended since the last one.
+ *
  * Vercel Cron calls this daily (see vercel.json) with
  * `Authorization: Bearer $CRON_SECRET`; anyone else gets 401 (see
  * isCronAuthorized). Settling is idempotent, so a duplicate delivery is
@@ -17,5 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   const summary = await settleEndedAuctions();
+  // Settled auctions leave the product pages and listing counts.
+  if (summary.sold + summary.unsold > 0) revalidateTags([CATALOG_TAG]);
   return NextResponse.json(summary);
 }

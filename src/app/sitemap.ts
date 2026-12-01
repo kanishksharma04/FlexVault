@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { cacheLife } from "next/cache";
 import { SITE_URL } from "@/lib/site";
 
 const STATIC_ROUTES = [
@@ -15,7 +16,10 @@ const STATIC_ROUTES = [
   { path: "/contact", changeFrequency: "monthly", priority: 0.3 },
 ] as const;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/** Built once and reused for a day (lastModified is when it was built). */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  "use cache";
+  cacheLife("days");
   const lastModified = new Date();
   return STATIC_ROUTES.map(({ path, changeFrequency, priority }) => ({
     url: `${SITE_URL}${path}`,

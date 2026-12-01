@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
+import { updateTag } from "next/cache";
 import { submitOrder } from "../checkout";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { toPaise } from "@/lib/money";
@@ -35,7 +36,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 // after() is queued, not run, so tests can check the email waits for it.
@@ -216,6 +217,7 @@ describe("submitOrder", () => {
     expect(result.error).toMatch(/purchased by someone else/i);
     expect(mockDb.order.create).not.toHaveBeenCalled();
     expect(mockDb.pricePoint.create).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("records a market price point for every item sold, in the checkout transaction", async () => {
@@ -252,6 +254,8 @@ describe("submitOrder", () => {
 
     await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
 
+    // Stock, lowest ask and price history changed: expire the cached catalog.
+    expect(updateTag).toHaveBeenCalledWith("catalog");
     // Sent from after(), once the response is done.
     expect(sendEmail).not.toHaveBeenCalled();
     await runAfterTasks();

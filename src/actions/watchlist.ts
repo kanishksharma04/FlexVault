@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 
-export async function toggleWatchlist(productId: string, productSlug: string) {
+/**
+ * Watch state isn't part of any cached page (product pages stream it in per
+ * visitor), so there's no tag to expire; refresh the watchlist dashboard.
+ */
+export async function toggleWatchlist(productId: string) {
   const user = await getCurrentUser();
   if (!user) return { error: "Log in to save items to your watchlist." };
 
@@ -14,11 +18,11 @@ export async function toggleWatchlist(productId: string, productSlug: string) {
 
   if (existing) {
     await db.watchlistItem.delete({ where: { id: existing.id } });
-    revalidatePath(`/product/${productSlug}`);
+    revalidatePath("/dashboard/buyer/watchlist");
     return { watching: false };
   }
 
   await db.watchlistItem.create({ data: { userId: user.id, productId } });
-  revalidatePath(`/product/${productSlug}`);
+  revalidatePath("/dashboard/buyer/watchlist");
   return { watching: true };
 }

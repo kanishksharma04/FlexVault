@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { ShieldCheck } from "lucide-react";
 import { CATEGORY_NAV } from "@/lib/nav";
 
@@ -68,10 +69,17 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 font-mono text-[11px] text-muted-foreground sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} Flex Vault. India&apos;s authenticated hype marketplace.</p>
+          <p>© <CopyrightYear /> Flex Vault. India&apos;s authenticated hype marketplace.</p>
           <p>Built for demo purposes — every certificate hash is simulated.</p>
         </div>
       </div>
     </footer>
   );
+}
+
+/** The current year, cached so the footer still prerenders (it changes once a year). */
+async function CopyrightYear() {
+  "use cache";
+  cacheLife("days");
+  return <>{new Date().getFullYear()}</>;
 }

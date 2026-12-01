@@ -8,8 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
 
-export const dynamic = "force-dynamic";
-
 const STATUS_VARIANT: Record<string, "acid" | "hype" | "secondary" | "outline"> = {
   ACTIVE: "acid",
   OUTBID: "hype",
@@ -17,6 +15,9 @@ const STATUS_VARIANT: Record<string, "acid" | "hype" | "secondary" | "outline"> 
   LOST: "secondary",
   RETRACTED: "outline",
 };
+
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function BuyerBidsPage() {
   const session = await auth();

@@ -6,8 +6,6 @@ import { getCertificateForVerification } from "@/lib/queries/certificate";
 import { checkCertificate, CERTIFICATE_CODE_LENGTH } from "@/lib/business/certificate";
 import { TierBadge } from "@/components/vault/tier-badge";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "Verify a certificate | Flex Vault",
   description: "Check a Flex Vault certificate of authenticity.",
@@ -43,6 +41,9 @@ const RESULT = {
 function formatDate(date: Date) {
   return date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 }
+
+// Checks the certificate (and the ?cert= code) against the database on every request.
+export const instant = false;
 
 export default async function VerifyCertificatePage({ params, searchParams }: Props) {
   const [{ listingId }, { cert }] = await Promise.all([params, searchParams]);

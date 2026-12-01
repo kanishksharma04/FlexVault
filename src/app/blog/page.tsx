@@ -1,18 +1,12 @@
 import Link from "next/link";
 import { Newspaper } from "lucide-react";
-import { db } from "@/lib/db";
+import { getCachedBlogPosts } from "@/lib/queries/cached";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { EmptyState } from "@/components/vault/empty-state";
 import { FallbackImage } from "@/components/ui/fallback-image";
 
-export const dynamic = "force-dynamic";
-
 export default async function BlogIndexPage() {
-  const posts = await db.blogPost.findMany({
-    where: { publishedAt: { not: null } },
-    orderBy: { publishedAt: "desc" },
-    include: { author: { select: { name: true } } },
-  });
+  const posts = await getCachedBlogPosts();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">

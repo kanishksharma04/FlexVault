@@ -6,15 +6,13 @@ import { DropSection } from "@/components/landing/drop-section";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Testimonials } from "@/components/landing/testimonials";
 import { ClosingCta } from "@/components/landing/closing-cta";
-import { getTrendingProducts, getActiveDrop, getCategoryCounts } from "@/lib/queries/catalog";
-
-export const dynamic = "force-dynamic";
+import { getCachedActiveDrop, getCachedCategoryCounts, getCachedTrendingProducts } from "@/lib/queries/cached";
 
 export default async function Home() {
   const [trending, drop, categories] = await Promise.all([
-    getTrendingProducts(8),
-    getActiveDrop(),
-    getCategoryCounts(),
+    getCachedTrendingProducts(8),
+    getCachedActiveDrop(),
+    getCachedCategoryCounts(),
   ]);
 
   return (

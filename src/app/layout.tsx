@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Anton, Archivo, Space_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -82,7 +83,10 @@ export default function RootLayout({
         <Providers>
           <HypeTicker />
           <SiteHeader />
-          <VerifyEmailBanner />
+          {/* Per-visitor (reads the session), so it streams in after the shell. */}
+          <Suspense fallback={null}>
+            <VerifyEmailBanner />
+          </Suspense>
           <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </main>

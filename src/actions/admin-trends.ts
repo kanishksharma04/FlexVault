@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
-import { HYPE_TICKER_TAG } from "@/lib/queries/trend";
+import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, HYPE_TICKER_TAG, expireTags } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { recomputeTrendScores } from "@/lib/business/trend-job";
@@ -58,8 +58,7 @@ export async function overrideTrendScore(productId: string, score: number, reaso
   ]);
 
   revalidatePath("/dashboard/admin/trends");
-  revalidatePath("/trend");
-  updateTag(HYPE_TICKER_TAG);
+  expireTags(CATALOG_TAG, HYPE_TICKER_TAG); // trend scores show on cards, /trend and the ticker
   return { success: true };
 }
 
@@ -70,7 +69,6 @@ export async function recomputeTrendsNow(): Promise<{ error: string } | { succes
   const { products } = await recomputeTrendScores();
 
   revalidatePath("/dashboard/admin/trends");
-  revalidatePath("/trend");
-  updateTag(HYPE_TICKER_TAG);
+  expireTags(CATALOG_TAG, HYPE_TICKER_TAG);
   return { success: true, products };
 }

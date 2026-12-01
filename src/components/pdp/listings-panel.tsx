@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState, useActionState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { ShieldCheck, Gavel, CalendarClock, ShoppingBag } from "lucide-react";
@@ -70,7 +70,7 @@ export function ListingsPanel({
       {auctions.length > 0 && (
         <TabsContent value="bid" className="mt-4 flex flex-col gap-3">
           {auctions.map((l) => (
-            <AuctionListingRow key={l.id} listing={l} productSlug={product.slug} />
+            <AuctionListingRow key={l.id} listing={l} />
           ))}
         </TabsContent>
       )}
@@ -150,16 +150,13 @@ function FixedListingRow({
   );
 }
 
-function AuctionListingRow({ listing, productSlug }: { listing: PdpListing; productSlug: string }) {
+function AuctionListingRow({ listing }: { listing: PdpListing }) {
   const { data: session } = useSession();
   const [open, setOpen] = useState(false);
   const initialState: PlaceBidState = {};
   const [state, formAction, pending] = useActionState(placeBid, initialState);
   const topBid = listing.bids[0]?.amount ?? openingBidFloor(listing.price);
-  // Approximate "time remaining" display only — recomputed on natural re-renders,
-  // not used as a source of truth for any state or effect dependency.
-  // eslint-disable-next-line react-hooks/purity
-  const endsIn = listing.auctionEndsAt ? new Date(listing.auctionEndsAt).getTime() - Date.now() : null;
+  const endsIn = useTimeUntil(listing.auctionEndsAt);
 
   return (
     <div className="flex flex-col gap-3 border border-border bg-card p-3">
@@ -184,7 +181,6 @@ function AuctionListingRow({ listing, productSlug }: { listing: PdpListing; prod
           }}
         >
           <input type="hidden" name="listingId" value={listing.id} />
-          <input type="hidden" name="productSlug" value={productSlug} />
           <Input
             type="number"
             name="amount"
@@ -203,4 +199,25 @@ function AuctionListingRow({ listing, productSlug }: { listing: PdpListing; prod
       )}
     </div>
   );
+}
+
+/**
+ * Milliseconds until `target`, refreshed every minute. Read after mount
+ * only: the page is prerendered and cached, so a time computed on the
+ * server would be stale (and differ from the client's first render).
+ */
+function useTimeUntil(target: Date | string | null): number | null {
+  const targetMs = target ? new Date(target).getTime() : null;
+  const [remaining, setRemaining] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (targetMs == null) return;
+    // Reading the clock (an external system) must happen post-mount, not during render.
+    const update = () => setRemaining(targetMs - Date.now());
+    update();
+    const id = setInterval(update, 60_000);
+    return () => clearInterval(id);
+  }, [targetMs]);
+
+  return remaining;
 }

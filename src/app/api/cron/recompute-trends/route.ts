@@ -1,13 +1,12 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { recomputeTrendScores } from "@/lib/business/trend-job";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { HYPE_TICKER_TAG } from "@/lib/queries/trend";
-
-// Never cache: each call writes a new score for every product.
-export const dynamic = "force-dynamic";
+import { CATALOG_TAG, HYPE_TICKER_TAG, revalidateTags } from "@/lib/cache-tags";
 
 /**
+ * Runs on every call (reading the Authorization header keeps it out of the
+ * prerender), so each call writes a new score for every product.
+ *
  * Vercel Cron calls this daily (see vercel.json) with
  * `Authorization: Bearer $CRON_SECRET`; anyone else gets 401 (see
  * isCronAuthorized). Admins can also run it from /dashboard/admin/trends.
@@ -18,6 +17,6 @@ export async function GET(request: NextRequest) {
   }
 
   const summary = await recomputeTrendScores();
-  revalidateTag(HYPE_TICKER_TAG, "max");
+  revalidateTags([CATALOG_TAG, HYPE_TICKER_TAG]);
   return NextResponse.json(summary);
 }

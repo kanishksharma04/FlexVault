@@ -2,6 +2,11 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Public pages prerender into a static shell from "use cache" data; the
+  // per-visitor parts (session, watchlist) stream into <Suspense> holes.
+  // Actions expire the tags in src/lib/cache-tags.ts when data changes.
+  cacheComponents: true,
+  partialPrefetching: true,
   turbopack: {
     root: path.join(__dirname),
   },

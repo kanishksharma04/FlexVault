@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
 import { mockProductImages } from "@/lib/mock-image";
+import { BLOG_TAG, expireTags } from "@/lib/cache-tags";
 
 export type BlogFormState = { error?: string; success?: boolean };
 
@@ -32,7 +33,7 @@ export async function createBlogPost(_prev: BlogFormState, formData: FormData): 
   });
 
   revalidatePath("/dashboard/admin/blog");
-  revalidatePath("/blog");
+  expireTags(BLOG_TAG); // /blog and every post page
   return { success: true };
 }
 
@@ -53,7 +54,7 @@ export async function updateBlogPost(
   });
 
   revalidatePath("/dashboard/admin/blog");
-  revalidatePath("/blog");
+  expireTags(BLOG_TAG); // /blog and every post page
   return { success: true };
 }
 
@@ -61,6 +62,6 @@ export async function deleteBlogPost(id: string) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
   await db.blogPost.delete({ where: { id } });
   revalidatePath("/dashboard/admin/blog");
-  revalidatePath("/blog");
+  expireTags(BLOG_TAG); // /blog and every post page
   return { success: true };
 }

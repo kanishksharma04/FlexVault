@@ -64,7 +64,9 @@ test.describe.serial("Checkout", () => {
     await page.getByRole("link", { name: "Track Orders" }).click();
     await expect(page).toHaveURL(/\/dashboard\/buyer\/orders$/);
     // exact: the "… added to your vault cart." toast can still be on screen.
-    await expect(page.getByText(CHECKOUT_FIXTURE.productName, { exact: true })).toBeVisible();
-    await expect(page.getByText(formatINR(CHECKOUT_FIXTURE.price))).toBeVisible();
+    // visible: Next.js keeps the pages visited before mounted but hidden (for
+    // back/forward), so the product page's heading is still in the DOM.
+    await expect(page.getByText(CHECKOUT_FIXTURE.productName, { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(formatINR(CHECKOUT_FIXTURE.price)).filter({ visible: true }).first()).toBeVisible();
   });
 });

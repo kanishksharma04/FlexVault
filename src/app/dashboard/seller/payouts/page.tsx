@@ -9,11 +9,12 @@ import { SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
 import { commissionAmount } from "@/lib/business/fees";
 import { formatINR } from "@/lib/money";
 
-export const dynamic = "force-dynamic";
-
 function formatDate(date: Date) {
   return new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function SellerPayoutsPage() {
   const session = await auth();

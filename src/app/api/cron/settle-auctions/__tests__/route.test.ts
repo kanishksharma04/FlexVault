@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { settleEndedAuctions } from "@/lib/business/auctions";
 import { GET } from "../route";
 
 vi.mock("@/lib/business/auctions", () => ({ settleEndedAuctions: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
 
 const SECRET = "test-cron-secret-0123456789abcdef";
 
@@ -27,6 +29,14 @@ describe("GET /api/cron/settle-auctions", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ checked: 2, sold: 1, unsold: 1, failed: 0 });
     expect(settleEndedAuctions).toHaveBeenCalledTimes(1);
+    // Settled auctions leave the cached product pages and cards.
+    expect(revalidateTag).toHaveBeenCalledWith("catalog", "max");
+  });
+
+  it("leaves the cache alone when nothing was due", async () => {
+    vi.mocked(settleEndedAuctions).mockResolvedValue({ checked: 0, sold: 0, unsold: 0, failed: 0 });
+    expect((await GET(request(`Bearer ${SECRET}`))).status).toBe(200);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { OrderStatusTracker } from "@/components/dashboard/order-status-tracker";
 import { formatINR } from "@/lib/money";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function BuyerOverviewPage() {
   const session = await auth();

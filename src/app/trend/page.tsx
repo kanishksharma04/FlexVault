@@ -1,22 +1,15 @@
+import { Suspense } from "react";
 import { Flame } from "lucide-react";
-import { getHypeSpikeFeed, getTrendingGrid } from "@/lib/queries/trend";
+import { getCachedHypeSpikeFeed, getCachedTrendingGrid } from "@/lib/queries/cached";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { CategoryFilterTabs } from "@/components/trend/category-filter-tabs";
 import { HypeSpikeFeed } from "@/components/trend/hype-spike-feed";
 import { TrendGaugeCard } from "@/components/trend/trend-gauge-card";
+import { FeedGridSkeleton } from "@/components/vault/feed-grid-skeleton";
 
-export const dynamic = "force-dynamic";
+type Props = { searchParams: Promise<{ category?: string | string[] }> };
 
-type Props = { searchParams: Promise<{ category?: string }> };
-
-export default async function TrendPage({ searchParams }: Props) {
-  const { category } = await searchParams;
-
-  const [spikes, grid] = await Promise.all([
-    getHypeSpikeFeed(20, category),
-    getTrendingGrid(12, category),
-  ]);
-
+export default function TrendPage({ searchParams }: Props) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="mb-8 flex items-center gap-2">
@@ -24,23 +17,42 @@ export default async function TrendPage({ searchParams }: Props) {
         <SectionHeading eyebrow="Live" title="HYPE FEED" description="Real-time trend spikes across the vault." />
       </div>
 
-      <CategoryFilterTabs />
+      <Suspense fallback={<div className="h-9" />}>
+        <CategoryFilterTabs />
+      </Suspense>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.4fr]">
-        <div>
-          <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            Hype Spike Detected
-          </h3>
-          <HypeSpikeFeed entries={spikes} />
-        </div>
+      {/* The ?category filter is per request; the data behind it is cached. */}
+      <Suspense fallback={<FeedGridSkeleton />}>
+        <TrendResults searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
 
-        <div>
-          <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">Trending Now</h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {grid.map((p) => (
-              <TrendGaugeCard key={p.slug} product={p} />
-            ))}
-          </div>
+async function TrendResults({ searchParams }: Props) {
+  const { category } = await searchParams;
+  const categorySlug = typeof category === "string" && category ? category : undefined;
+
+  const [spikes, grid] = await Promise.all([
+    getCachedHypeSpikeFeed(20, categorySlug),
+    getCachedTrendingGrid(12, categorySlug),
+  ]);
+
+  return (
+    <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.4fr]">
+      <div>
+        <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          Hype Spike Detected
+        </h3>
+        <HypeSpikeFeed entries={spikes} />
+      </div>
+
+      <div>
+        <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">Trending Now</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {grid.map((p) => (
+            <TrendGaugeCard key={p.slug} product={p} />
+          ))}
         </div>
       </div>
     </div>

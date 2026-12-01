@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 import { requireRole } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { generateCertificateHash } from "@/lib/business/certificate";
@@ -78,5 +79,7 @@ export async function reviewAuthentication(
 
   revalidatePath("/dashboard/admin/authentication");
   revalidatePath("/dashboard/admin");
+  // An approved listing goes on sale (and a certificate preview appears).
+  expireTags(CATALOG_TAG);
   return { success: true };
 }

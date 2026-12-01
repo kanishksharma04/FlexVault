@@ -6,9 +6,10 @@ import { AdminPagination, PageSummary } from "@/components/admin/admin-paginatio
 import { requirePageRole } from "@/lib/auth-guards";
 import { pageCountFor, parsePagination, type SearchParams } from "@/lib/paginate";
 
-export const dynamic = "force-dynamic";
-
 type Props = { searchParams: Promise<SearchParams> };
+
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function AdminListingsPage({ searchParams }: Props) {
   await requirePageRole("ADMIN");

@@ -7,10 +7,8 @@ on:
     branches: [main]
 
 env:
-  # Placeholder values only — every route is force-dynamic (no build-time DB
-  # queries), so the build just needs syntactically valid env vars for
-  # Prisma/Auth.js to initialize, never a real connection. No secrets needed.
-  DATABASE_URL: "postgresql://user:password@localhost:5432/flexvault_ci?schema=public"
+  # Placeholder values only, no secrets. Each job points DATABASE_URL at its
+  # own throwaway Postgres service container.
   AUTH_SECRET: "ci-placeholder-secret-not-used-in-prod"
   NEXTAUTH_URL: "http://localhost:3000"
   AUTH_GOOGLE_ID: ""
@@ -22,6 +20,27 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
+
+    # `next build` prerenders the public pages from their "use cache" reads,
+    # so it needs a database with the schema (empty is fine).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flexvault
+          POSTGRES_PASSWORD: flexvault
+          POSTGRES_DB: flexvault_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: "postgresql://flexvault:flexvault@localhost:5432/flexvault_ci?schema=public"
+
     steps:
       - uses: actions/checkout@v7
 
@@ -40,6 +59,9 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
 
       - name: Build
         run: npm run build

@@ -5,7 +5,7 @@ import { revalidateTag } from "next/cache";
 import { GET } from "../route";
 
 vi.mock("@/lib/business/trend-job", () => ({ recomputeTrendScores: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
 
 const SECRET = "test-cron-secret-0123456789abcdef";
 
@@ -29,6 +29,7 @@ describe("GET /api/cron/recompute-trends", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ products: 42, computedAt: "2026-12-01T00:00:00.000Z" });
     expect(recomputeTrendScores).toHaveBeenCalledTimes(1);
+    expect(revalidateTag).toHaveBeenCalledWith("catalog", "max");
     expect(revalidateTag).toHaveBeenCalledWith("hype-ticker", "max");
   });
 

@@ -1,43 +1,17 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { db } from "@/lib/db";
+import { getCachedDrop } from "@/lib/queries/cached";
 import { Countdown } from "@/components/vault/countdown";
-import { ProductCard, type ProductCardData } from "@/components/vault/product-card";
+import { ProductCard } from "@/components/vault/product-card";
 import { Badge } from "@/components/ui/badge";
-
-export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export default async function DropDetailPage({ params }: Props) {
   const { slug } = await params;
-  const drop = await db.drop.findUnique({
-    where: { slug },
-    include: {
-      featuredProducts: {
-        include: {
-          product: {
-            include: {
-              listings: { where: { status: "ACTIVE" }, orderBy: { price: "asc" }, take: 1 },
-              trendHistory: { orderBy: { calculatedAt: "desc" }, take: 1 },
-              _count: { select: { listings: { where: { status: "ACTIVE" } } } },
-            },
-          },
-        },
-      },
-    },
-  });
+  const drop = await getCachedDrop(slug);
   if (!drop) notFound();
-
-  const products: ProductCardData[] = drop.featuredProducts.map((fp) => ({
-    slug: fp.product.slug,
-    name: fp.product.name,
-    brand: fp.product.brand,
-    images: fp.product.images,
-    fromPrice: fp.product.listings[0]?.price ?? null,
-    trendScore: fp.product.trendHistory[0]?.score ?? fp.product.baseTrendScore,
-    listingCount: fp.product._count.listings,
-  }));
+  const products = drop.products;
 
   return (
     <div>

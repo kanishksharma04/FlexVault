@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import type { HypeTickerItem } from "@/lib/queries/trend";
+import type { HypeTickerItem } from "@/lib/queries/cached";
 import { cn } from "@/lib/utils";
 
 export function HypeTickerMarquee({ entries }: { entries: HypeTickerItem[] }) {

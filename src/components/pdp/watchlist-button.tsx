@@ -9,11 +9,9 @@ import { cn } from "@/lib/utils";
 
 export function WatchlistButton({
   productId,
-  productSlug,
   initialWatching,
 }: {
   productId: string;
-  productSlug: string;
   initialWatching: boolean;
 }) {
   const [watching, setWatching] = useState(initialWatching);
@@ -26,7 +24,7 @@ export function WatchlistButton({
       disabled={pending}
       onClick={() => {
         startTransition(async () => {
-          const res = await toggleWatchlist(productId, productSlug);
+          const res = await toggleWatchlist(productId);
           if ("error" in res) {
             toast.error(res.error);
             return;

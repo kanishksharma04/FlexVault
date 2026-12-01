@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { canTransition, isOrderStatus, trackingEvent } from "@/lib/business/order-status";
@@ -64,6 +65,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   revalidatePath("/dashboard/admin/orders");
   revalidatePath("/dashboard/admin/listings");
   revalidatePath("/dashboard/admin/payouts");
+  if (status === "CANCELLED") expireTags(CATALOG_TAG); // the unit is back on sale
   return { success: true };
 }
 

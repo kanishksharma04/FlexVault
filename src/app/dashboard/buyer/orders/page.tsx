@@ -12,7 +12,8 @@ import { OrderAddressForm } from "@/components/dashboard/order-address-form";
 import { BuyerOrderActions } from "@/components/dashboard/buyer-order-actions";
 import { deliveredAt, isDisputable } from "@/lib/business/order-status";
 
-export const dynamic = "force-dynamic";
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function BuyerOrdersPage() {
   const session = await auth();

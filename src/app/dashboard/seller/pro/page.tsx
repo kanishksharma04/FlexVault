@@ -6,14 +6,15 @@ import { ProDemoNote } from "@/components/vault/pro-demo-note";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
 
-export const dynamic = "force-dynamic";
-
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,
   "Early access to drops before the public countdown",
   "Free shipping counter for your first 5 sales each month",
   "Priority authentication queue placement",
 ];
+
+// Per user, rendered on every request, so allowed to block navigation (no instant shell).
+export const instant = false;
 
 export default async function SellerProPage() {
   const user = await requirePageRole("SELLER", "ADMIN");

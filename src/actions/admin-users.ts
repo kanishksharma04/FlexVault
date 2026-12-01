@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { Role, SellerTier } from "@prisma/client";
@@ -29,6 +30,7 @@ export async function updateUser(id: string, data: { role?: Role; sellerTier?: S
     },
   });
   revalidatePath("/dashboard/admin/users");
+  if (data.sellerTier !== undefined) expireTags(CATALOG_TAG); // product pages show each seller's tier
   return { success: true };
 }
 

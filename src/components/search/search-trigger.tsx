@@ -20,6 +20,17 @@ function useIsClient() {
   );
 }
 
+/** The plain link to /search: off the home page, and the server-rendered placeholder. */
+export function SearchLink() {
+  return (
+    <Button asChild variant="ghost" size="icon" aria-label="Search">
+      <Link href="/search">
+        <Search className="size-5" />
+      </Link>
+    </Button>
+  );
+}
+
 export function SearchTrigger() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -34,15 +45,7 @@ export function SearchTrigger() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  if (pathname !== "/") {
-    return (
-      <Button asChild variant="ghost" size="icon" aria-label="Search">
-        <Link href="/search">
-          <Search className="size-5" />
-        </Link>
-      </Button>
-    );
-  }
+  if (pathname !== "/") return <SearchLink />;
 
   return (
     <>

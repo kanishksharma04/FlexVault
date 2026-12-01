@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { isPositivePaise } from "@/lib/money";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
+import { CATALOG_TAG, expireTags } from "@/lib/cache-tags";
 
 async function assertOwnsListing(listingId: string) {
   const user = await getCurrentUser();
@@ -44,6 +45,7 @@ export async function updateListing(listingId: string, data: { price?: number; q
   });
   await refreshLowestAsk(listing.productId);
   revalidatePath("/dashboard/seller/listings");
+  expireTags(CATALOG_TAG); // prices and stock on product pages and cards
   return { success: true };
 }
 
@@ -57,5 +59,6 @@ export async function archiveListing(listingId: string) {
   });
   await refreshLowestAsk(listing.productId);
   revalidatePath("/dashboard/seller/listings");
+  expireTags(CATALOG_TAG); // prices and stock on product pages and cards
   return { success: true };
 }

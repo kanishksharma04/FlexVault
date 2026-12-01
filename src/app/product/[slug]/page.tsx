@@ -1,6 +1,9 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { after, connection } from "next/server";
 import type { Metadata } from "next";
-import { getProductBySlug, getRelatedProducts } from "@/lib/queries/browse";
+import { Heart } from "lucide-react";
+import { getCachedProduct, getCachedRelatedProducts } from "@/lib/queries/cached";
 import { ImageGallery } from "@/components/pdp/image-gallery";
 import { ListingsPanel } from "@/components/pdp/listings-panel";
 import { CertificatePreview } from "@/components/pdp/certificate-preview";
@@ -11,14 +14,14 @@ import { PriceChart } from "@/components/vault/price-chart";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { ProductCard } from "@/components/vault/product-card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { trendReasonSummary } from "@/lib/business/trend";
-import { auth } from "@/lib/auth";
+import { getRequestSession } from "@/lib/request-session";
 import { db } from "@/lib/db";
 import { fromPaise } from "@/lib/money";
 import { settleEndedAuctions } from "@/lib/business/auctions";
 import { SITE_URL } from "@/lib/site";
-
-export const dynamic = "force-dynamic";
+import { CATALOG_TAG, productTag, revalidateTags } from "@/lib/cache-tags";
 
 const CONDITION_SCHEMA: Record<string, string> = {
   NEW: "https://schema.org/NewCondition",
@@ -28,7 +31,7 @@ const CONDITION_SCHEMA: Record<string, string> = {
   USED_FAIR: "https://schema.org/UsedCondition",
 };
 
-function buildProductJsonLd(product: NonNullable<Awaited<ReturnType<typeof getProductBySlug>>>) {
+function buildProductJsonLd(product: NonNullable<Awaited<ReturnType<typeof getCachedProduct>>>) {
   const url = `${SITE_URL}/product/${product.slug}`;
   const images = product.images.filter((src) => src.startsWith("http"));
   // schema.org prices are plain rupee amounts, not paise.
@@ -74,7 +77,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getCachedProduct(slug);
   if (!product) return {};
   return {
     title: `${product.name} | Flex Vault`,
@@ -82,15 +85,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * The product, its listings, trend and price history come from the cached
+ * getCachedProduct (tagged with the product), so the page prerenders after
+ * its first visit and is served from the cache. Only the visitor's
+ * watchlist state (and the ended-auction check) run per request, streamed
+ * in behind <Suspense>.
+ * (loading.tsx is the shell served while a product renders for the first time.)
+ */
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  // The cron only runs daily, so close this product's ended auctions now:
-  // the page then shows them as sold (or gone) instead of still running.
-  await settleEndedAuctions({ productSlug: slug, limit: 10 });
-  const product = await getProductBySlug(slug);
+  const product = await getCachedProduct(slug);
   if (!product) notFound();
 
-  const related = await getRelatedProducts(product.categoryId, product.id, 4);
+  const related = await getCachedRelatedProducts(product.categoryId, product.id, 4);
   const latestTrend = product.trendHistory[product.trendHistory.length - 1];
   const trendScore = latestTrend?.score ?? product.baseTrendScore;
   const reasonSummary =
@@ -105,19 +113,16 @@ export default async function ProductPage({ params }: Props) {
 
   const approvedListing = product.listings.find((l) => l.authenticationRecord?.status === "APPROVED" && l.authenticationRecord.certificateHash);
 
-  const session = await auth();
-  const isWatching = session?.user
-    ? Boolean(
-        await db.watchlistItem.findUnique({
-          where: { userId_productId: { userId: session.user.id, productId: product.id } },
-        })
-      )
-    : false;
-
   const jsonLd = buildProductJsonLd(product);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <Suspense fallback={null}>
+        <SettleEndedAuctions
+          productSlug={product.slug}
+          auctionEnds={product.listings.flatMap((l) => (l.listingType === "AUCTION" && l.auctionEndsAt ? [l.auctionEndsAt] : []))}
+        />
+      </Suspense>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -132,7 +137,9 @@ export default async function ProductPage({ params }: Props) {
               <h1 className="font-display text-3xl tracking-wide sm:text-4xl">{product.name}</h1>
               <p className="mt-1 font-mono text-[11px] text-muted-foreground">SKU {product.sku}</p>
             </div>
-            <WatchlistButton productId={product.id} productSlug={product.slug} initialWatching={isWatching} />
+            <Suspense fallback={<WatchlistButtonPlaceholder />}>
+              <ProductWatchlistButton productId={product.id} />
+            </Suspense>
           </div>
 
           <div className="flex flex-col gap-4 border border-border bg-card p-4 sm:flex-row sm:items-center sm:gap-6">
@@ -192,4 +199,46 @@ export default async function ProductPage({ params }: Props) {
       )}
     </div>
   );
+}
+
+/** The visitor's watch state: per request, so it's outside the cached page. */
+async function ProductWatchlistButton({ productId }: { productId: string }) {
+  const session = await getRequestSession();
+  const isWatching = session?.user
+    ? Boolean(
+        await db.watchlistItem.findUnique({
+          where: { userId_productId: { userId: session.user.id, productId } },
+        })
+      )
+    : false;
+  return <WatchlistButton productId={productId} initialWatching={isWatching} />;
+}
+
+function WatchlistButtonPlaceholder() {
+  return (
+    <Button variant="outline" size="sm" disabled aria-hidden>
+      <Heart className="size-4" />
+      Watch
+    </Button>
+  );
+}
+
+/**
+ * The cron only runs daily, so a view closes this product's ended auctions.
+ * It runs per request (never while prerendering: connection() waits for a
+ * real one), renders nothing, and only touches the database when one of the
+ * page's running auctions is past its end. If it settled anything, the
+ * cached page is expired so the next view shows the auction as sold or gone;
+ * this view's copy may still list it, and the cached copy also expires when
+ * the auction ends (see productRevalidateSeconds).
+ */
+async function SettleEndedAuctions({ productSlug, auctionEnds }: { productSlug: string; auctionEnds: Date[] }) {
+  await connection();
+  const now = Date.now();
+  if (!auctionEnds.some((end) => end.getTime() <= now)) return null;
+  const summary = await settleEndedAuctions({ productSlug, limit: 10 });
+  if (summary.sold + summary.unsold > 0) {
+    after(() => revalidateTags([CATALOG_TAG, productTag(productSlug)], { expire: 0 }));
+  }
+  return null;
 }

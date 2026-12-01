@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { getMarketMovers } from "@/lib/queries/market";
+import { getCachedMarketMovers } from "@/lib/queries/cached";
 import { MarketMoversFeed } from "@/components/market/market-movers-feed";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { Button } from "@/components/ui/button";
 
 export async function MarketMoversSection() {
-  const movers = await getMarketMovers(60);
+  const movers = await getCachedMarketMovers(60);
   if (movers.length === 0) return null;
 
   const gainers = [...movers].filter((m) => m.changePercent >= 0).sort((a, b) => b.changePercent - a.changePercent).slice(0, 5);

@@ -1,43 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { calls, mockConnection, mockGetCachedHypeTicker } = vi.hoisted(() => {
-  const calls: string[] = [];
-  return {
-    calls,
-    mockConnection: vi.fn(async () => void calls.push("connection")),
-    mockGetCachedHypeTicker: vi.fn(async () => {
-      calls.push("query");
-      return [] as unknown[];
-    }),
-  };
-});
+const { mockGetCachedHypeTicker } = vi.hoisted(() => ({
+  mockGetCachedHypeTicker: vi.fn(async () => [] as unknown[]),
+}));
 
-vi.mock("next/server", () => ({ connection: mockConnection }));
-vi.mock("@/lib/queries/trend", () => ({ getCachedHypeTicker: mockGetCachedHypeTicker }));
+vi.mock("@/lib/queries/cached", () => ({ getCachedHypeTicker: mockGetCachedHypeTicker }));
 vi.mock("../hype-ticker-marquee", () => ({ HypeTickerMarquee: () => null }));
 
 const { HypeTicker } = await import("../hype-ticker");
 
-beforeEach(() => {
-  calls.length = 0;
-  vi.clearAllMocks();
-});
+beforeEach(() => vi.clearAllMocks());
 
 describe("HypeTicker", () => {
-  it("waits for a real request before querying, so the build never hits the database", async () => {
+  it("reads the shared cached ticker (so it prerenders instead of querying per visit)", async () => {
     await HypeTicker();
-    expect(calls).toEqual(["connection", "query"]);
-  });
-
-  it("doesn't query at all while prerendering", async () => {
-    // During `next build`, connection() never resolves for a prerender; it
-    // throws to stop rendering instead.
-    mockConnection.mockRejectedValueOnce(new Error("prerender bailout"));
-    await expect(HypeTicker()).rejects.toThrow("prerender bailout");
-    expect(mockGetCachedHypeTicker).not.toHaveBeenCalled();
+    expect(mockGetCachedHypeTicker).toHaveBeenCalledWith(18);
   });
 
   it("renders nothing when there are no trend scores", async () => {
     expect(await HypeTicker()).toBeNull();
+  });
+
+  it("renders the marquee when there are entries", async () => {
+    mockGetCachedHypeTicker.mockResolvedValueOnce([{ productId: "a", productSlug: "a", productName: "A", score: 50, delta: 1 }]);
+    expect(await HypeTicker()).not.toBeNull();
   });
 });
