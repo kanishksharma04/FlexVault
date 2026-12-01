@@ -256,6 +256,12 @@ model Product {
   @@index([brand])
   @@index([slug])
   @@index([lowestAsk])
+  // Trigram indexes for search, which uses case-insensitive `contains`
+  // (ILIKE '%q%'): a b-tree can't serve a leading wildcard, these can. Created
+  // with the pg_trgm extension in the add_product_search_trgm_indexes migration.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+  @@index([brand(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_brand_trgm_idx")
+  @@index([subcategory(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_subcategory_trgm_idx")
 }
 
 // ─────────────────────────────────────────────────────────────────────────

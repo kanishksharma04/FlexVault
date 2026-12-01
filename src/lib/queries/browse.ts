@@ -3,6 +3,7 @@ import type { Condition, Prisma } from "@prisma/client";
 import type { ProductCardData } from "@/components/vault/product-card";
 import { dailyCloses } from "@/lib/business/market";
 import { CHART_DAYS, CHART_POINT_LIMIT } from "@/lib/queries/market";
+import { productSearchWhere } from "@/lib/queries/product-search";
 
 export type SortOption = "trending" | "price_asc" | "price_desc" | "newest";
 
@@ -57,15 +58,7 @@ export async function getFilteredProducts(filters: BrowseFilters) {
     ...(filters.categorySlug ? { category: { slug: filters.categorySlug } } : {}),
     ...(filters.brands?.length ? { brand: { in: filters.brands } } : {}),
     ...(filters.minTrend != null ? { baseTrendScore: { gte: filters.minTrend } } : {}),
-    ...(filters.query
-      ? {
-          OR: [
-            { name: { contains: filters.query, mode: "insensitive" } },
-            { brand: { contains: filters.query, mode: "insensitive" } },
-            { subcategory: { contains: filters.query, mode: "insensitive" } },
-          ],
-        }
-      : {}),
+    ...(filters.query ? productSearchWhere(filters.query) : {}),
     listings: { some: listingWhere },
   };
 

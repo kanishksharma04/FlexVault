@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
+import { productSearchWhere } from "@/lib/queries/product-search";
 
 export async function GET(req: NextRequest) {
   const limited = await rateLimit(req, "search", 20, "10 s");
@@ -14,11 +15,7 @@ export async function GET(req: NextRequest) {
     where: {
       archivedAt: null,
       ...(category ? { category: { slug: category } } : {}),
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { brand: { contains: q, mode: "insensitive" } },
-        { subcategory: { contains: q, mode: "insensitive" } },
-      ],
+      ...productSearchWhere(q),
     },
     take: 8,
     select: { id: true, slug: true, name: true, brand: true, images: true },
