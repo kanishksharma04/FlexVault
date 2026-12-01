@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { PageRequest } from "@/lib/paginate";
 
 export async function getAdminStats() {
   const [pendingAuth, activeListings, totalUsers, totalOrders, openDisputes, gmv] = await Promise.all([
@@ -20,17 +21,25 @@ export async function getAdminStats() {
   };
 }
 
-export async function getAuthQueue() {
-  return db.authenticationRecord.findMany({
-    where: { status: "PENDING" },
-    orderBy: { createdAt: "asc" },
-    include: {
-      listing: {
-        include: {
-          product: true,
-          seller: { select: { name: true, sellerTier: true } },
+/** One page of the pending authentication queue, oldest first, and how many are waiting in all. */
+export async function getAuthQueue({ skip, take }: Pick<PageRequest, "skip" | "take">) {
+  const where = { status: "PENDING" as const };
+  const [total, entries] = await Promise.all([
+    db.authenticationRecord.count({ where }),
+    db.authenticationRecord.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip,
+      take,
+      include: {
+        listing: {
+          include: {
+            product: true,
+            seller: { select: { name: true, sellerTier: true } },
+          },
         },
       },
-    },
-  });
+    }),
+  ]);
+  return { total, entries };
 }

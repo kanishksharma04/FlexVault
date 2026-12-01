@@ -1,30 +1,44 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AdminListingsTable } from "@/components/admin/admin-listings-table";
 import { AdminSearchBar } from "@/components/admin/admin-search-bar";
+import { AdminPagination, PageSummary } from "@/components/admin/admin-pagination";
 import { requirePageRole } from "@/lib/auth-guards";
+import { pageCountFor, parsePagination, type SearchParams } from "@/lib/paginate";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ q?: string }> };
+type Props = { searchParams: Promise<SearchParams> };
 
 export default async function AdminListingsPage({ searchParams }: Props) {
   await requirePageRole("ADMIN");
-  const { q } = await searchParams;
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const { page, pageSize, skip, take } = parsePagination(sp);
 
-  const listings = await db.listing.findMany({
-    where: {
-      archivedAt: null,
-      ...(q ? { product: { name: { contains: q, mode: "insensitive" } } } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: { product: { select: { name: true, images: true } }, seller: { select: { name: true } } },
-  });
+  const where: Prisma.ListingWhereInput = {
+    archivedAt: null,
+    ...(q ? { product: { name: { contains: q, mode: "insensitive" } } } : {}),
+  };
+  const [total, listings] = await Promise.all([
+    db.listing.count({ where }),
+    db.listing.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      skip,
+      take,
+      include: { product: { select: { name: true, images: true } }, seller: { select: { name: true } } },
+    }),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
-      <AdminSearchBar placeholder="Search listings by product..." />
+      <div className="flex items-center justify-between gap-4">
+        <AdminSearchBar placeholder="Search listings by product..." />
+        <PageSummary total={total} page={page} pageSize={pageSize} noun="listings" />
+      </div>
       <AdminListingsTable listings={listings} />
+      <AdminPagination pathname="/dashboard/admin/listings" searchParams={sp} page={page} pageCount={pageCountFor(total, pageSize)} />
     </div>
   );
 }
