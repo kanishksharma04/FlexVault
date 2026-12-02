@@ -80,7 +80,7 @@ export function ProductsTable({
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="categoryId">Category</Label>
               <Select name="categoryId" required>
-                <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                <SelectTrigger id="categoryId"><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>
                   {categories.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>

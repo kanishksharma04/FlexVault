@@ -56,7 +56,7 @@ export function CategoriesTable({ categories }: { categories: AdminCategoryRow[]
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="cat-phase">Rollout Phase</Label>
               <Select name="phase" defaultValue="PHASE_1">
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="cat-phase"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PHASE_1">Phase 1</SelectItem>
                   <SelectItem value="PHASE_2">Phase 2</SelectItem>
@@ -67,7 +67,7 @@ export function CategoriesTable({ categories }: { categories: AdminCategoryRow[]
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="cat-parent">Parent (optional)</Label>
               <Select name="parentId">
-                <SelectTrigger><SelectValue placeholder="None (top-level)" /></SelectTrigger>
+                <SelectTrigger id="cat-parent"><SelectValue placeholder="None (top-level)" /></SelectTrigger>
                 <SelectContent>
                   {categories.filter((c) => !c.parent).map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
@@ -139,7 +139,7 @@ export function CategoriesTable({ categories }: { categories: AdminCategoryRow[]
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-cat-phase">Phase</Label>
                 <Select name="phase" defaultValue={editing.phase}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-cat-phase"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="PHASE_1">Phase 1</SelectItem>
                     <SelectItem value="PHASE_2">Phase 2</SelectItem>

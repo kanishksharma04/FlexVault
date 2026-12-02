@@ -149,7 +149,7 @@ export function FilterSidebar({ brands, sizes }: { brands: string[]; sizes: stri
 
   const header = (extra?: ReactNode) => (
     <div className="flex items-center justify-between">
-      <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Filters</h3>
+      <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Filters</h2>
       <div className="flex items-center gap-3">
         {activeCount > 0 && (
           <Button variant="link" size="sm" className="h-auto p-0 text-[11px]" onClick={clearAll}>

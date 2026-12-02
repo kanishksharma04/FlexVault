@@ -44,7 +44,7 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("flex-1 outline-none", className)}
+      className={cn("flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60", className)}
       {...props}
     />
   );

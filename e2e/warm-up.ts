@@ -7,10 +7,15 @@ import { ADMIN, AUCTION_FIXTURE, CHECKOUT_FIXTURE } from "./fixtures";
  */
 export const WARM_UP_ROUTES = [
   "/",
+  "/browse/sneakers",
+  "/login",
+  "/signup",
   `/product/${CHECKOUT_FIXTURE.productSlug}`,
   `/product/${AUCTION_FIXTURE.productSlug}`,
   "/checkout",
+  "/dashboard/buyer",
   "/dashboard/buyer/orders",
+  "/dashboard/seller",
   "/dashboard/admin",
   "/dashboard/admin/authentication",
   "/dashboard/admin/users",

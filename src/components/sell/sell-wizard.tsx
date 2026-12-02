@@ -123,9 +123,9 @@ export function SellWizard() {
           {step === 2 && (
             <motion.div key="condition" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="flex flex-col gap-5">
               <div className="flex flex-col gap-1.5">
-                <Label>Condition</Label>
+                <Label htmlFor="condition-select">Condition</Label>
                 <Select value={condition} onValueChange={setCondition}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="condition-select"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {CONDITIONS.map((c) => (
                       <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>

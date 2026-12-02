@@ -65,7 +65,7 @@ function LoginForm() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         New to Flex Vault?{" "}
-        <Link href="/signup" className="text-acid hover:underline">
+        <Link href="/signup" className="text-acid underline underline-offset-4 hover:decoration-2">
           Create an account
         </Link>
       </p>

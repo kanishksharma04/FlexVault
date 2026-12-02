@@ -102,7 +102,8 @@ export function Hero() {
           {[...BRAND_MARQUEE, ...BRAND_MARQUEE].map((b, i) => (
             <span
               key={i}
-              className="shrink-0 font-display text-2xl tracking-wide text-muted-foreground/40 transition-colors duration-200 hover:text-acid sm:text-3xl"
+              aria-hidden={i >= BRAND_MARQUEE.length || undefined}
+              className="shrink-0 font-display text-2xl tracking-wide text-muted-foreground/70 transition-colors duration-200 hover:text-acid sm:text-3xl"
             >
               {b}
             </span>

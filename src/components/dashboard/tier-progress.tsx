@@ -20,7 +20,10 @@ export function TierProgress({ tier, salesCount }: { tier: SellerTier; salesCoun
           <span className="font-mono text-xs text-muted-foreground">{salesToNext} delivered sales to {nextTier}</span>
         )}
       </div>
-      <Progress value={progressPct} />
+      <Progress
+        value={progressPct}
+        aria-label={nextTier ? `Progress to ${nextTier} tier` : "Top tier reached"}
+      />
       {!nextTier && <p className="font-mono text-[11px] text-acid">Top tier reached — max perks unlocked.</p>}
     </div>
   );

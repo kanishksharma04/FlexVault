@@ -145,7 +145,7 @@ actually allowed to.
 | Email | A small "email adapter" — uses Resend if configured, otherwise logs the email to the console | So order/bid/authentication emails work the same way locally as uploads and rate limiting do — real once connected, harmless when not |
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
 | Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
-| E2E testing | Playwright | Drives a real browser against a real local database for the checkout and bidding flows |
+| E2E testing | Playwright + axe | Drives a real browser against a real local database for the checkout and bidding flows, and scans the main pages for accessibility problems |
 | CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test with coverage thresholds, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
 
 ## Project Structure
@@ -197,7 +197,7 @@ prisma/
   seed.ts                 Fills the database with realistic demo data
   migrations/              The history of database schema changes
 scripts/                 One-off maintenance scripts (fixing data, backfills, etc.)
-e2e/                     Playwright end-to-end tests for checkout and bidding (see Testing below)
+e2e/                     Playwright end-to-end tests for checkout, bidding and accessibility (see Testing below)
 playwright.config.ts     Playwright configuration — starts the app and seeds e2e/ fixtures for you
 ```
 
@@ -401,6 +401,15 @@ database to check the checkout and bidding flows the way a user actually experie
 a listing to the cart, filling out shipping, and placing an order; and placing bids, including two
 browser sessions bidding on the same auction listing at the same instant, to confirm the database
 really does let only one of them win.
+
+`e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the home,
+browse, product, login, sign-up and checkout pages and on each dashboard home, in both the light
+and the dark theme, and fails on any serious or critical WCAG 2.1 A/AA violation (missing labels
+or alt text, low contrast, unnamed buttons, and so on). Because axe can't see focus styles, it also
+tabs through the home and login pages and fails if any stop has no visible focus ring. Run it alone
+with `npx playwright test e2e/accessibility.spec.ts`; add `A11Y_REPORT=1` to print the moderate and
+minor findings too. `src/app/__tests__/theme-contrast.test.ts` separately checks that the theme's
+text colours keep 4.5:1 contrast against its backgrounds.
 
 `e2e/global-setup.ts` seeds two fixed, dedicated listings before every run so the tests don't
 depend on whatever the randomized demo seed happened to produce. It (and the app under test, which

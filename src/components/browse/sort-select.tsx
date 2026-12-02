@@ -25,7 +25,7 @@ export function SortSelect() {
 
   return (
     <Select value={current} onValueChange={onChange}>
-      <SelectTrigger className="w-44">
+      <SelectTrigger className="w-44" aria-label="Sort products">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

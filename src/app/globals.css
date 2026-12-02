@@ -82,13 +82,13 @@
   --popover: #ffffff;
   --popover-foreground: #101012;
 
-  --primary: #4d7c0f;
+  --primary: #3f660c;
   --primary-foreground: #fefdf8;
   --secondary: #f1f0e9;
   --secondary-foreground: #101012;
 
   --muted: #f1f0e9;
-  --muted-foreground: #6b6b70;
+  --muted-foreground: #5f5f64;
 
   --accent: #eef0e2;
   --accent-foreground: #3d6b0c;
@@ -96,29 +96,29 @@
   --destructive: #c92a2a;
   --border: rgba(10, 10, 11, 0.1);
   --input: rgba(10, 10, 11, 0.14);
-  --ring: #4d7c0f;
+  --ring: #3f660c;
 
-  --acid: #4d7c0f;
+  --acid: #3f660c;
   --acid-foreground: #fefdf8;
-  --gold: #a9761b;
+  --gold: #80580f;
   --gold-foreground: #fefdf8;
-  --hype: #c93a16;
+  --hype: #b33214;
   --hype-foreground: #fefdf8;
 
-  --chart-1: #4d7c0f;
-  --chart-2: #a9761b;
-  --chart-3: #c93a16;
+  --chart-1: #3f660c;
+  --chart-2: #80580f;
+  --chart-3: #b33214;
   --chart-4: #0e7490;
-  --chart-5: #6b6b70;
+  --chart-5: #5f5f64;
 
   --sidebar: #faf9f6;
   --sidebar-foreground: #101012;
-  --sidebar-primary: #4d7c0f;
+  --sidebar-primary: #3f660c;
   --sidebar-primary-foreground: #fefdf8;
   --sidebar-accent: #f1f0e9;
   --sidebar-accent-foreground: #101012;
   --sidebar-border: rgba(10, 10, 11, 0.1);
-  --sidebar-ring: #4d7c0f;
+  --sidebar-ring: #3f660c;
 }
 
 /* Vault Streetwear — dark palette (the original, brand-default look) */
@@ -158,7 +158,7 @@
   --gold: #e8b33d;
   --gold-foreground: #0a0a0b;
   --hype: #ff4d1c;
-  --hype-foreground: #f2f2ee;
+  --hype-foreground: #0a0a0b;
 
   --chart-1: #c6f135;
   --chart-2: #e8b33d;
@@ -179,6 +179,11 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* A clear keyboard focus ring for links and controls that don't style their own. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   html {
     @apply font-sans scroll-smooth;

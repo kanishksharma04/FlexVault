@@ -92,9 +92,9 @@ export function UsersTable({ users }: { users: AdminUserRow[] }) {
               className="flex flex-col gap-4"
             >
               <div className="flex flex-col gap-1.5">
-                <Label>Role</Label>
+                <Label htmlFor="edit-user-role">Role</Label>
                 <Select name="role" defaultValue={editing.role}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-user-role"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="BUYER">Buyer</SelectItem>
                     <SelectItem value="SELLER">Seller</SelectItem>
@@ -104,9 +104,9 @@ export function UsersTable({ users }: { users: AdminUserRow[] }) {
                 </Select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Seller Tier</Label>
+                <Label htmlFor="edit-user-tier">Seller Tier</Label>
                 <Select name="sellerTier" defaultValue={editing.sellerTier}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-user-tier"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="BRONZE">Bronze</SelectItem>
                     <SelectItem value="SILVER">Silver</SelectItem>
