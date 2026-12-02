@@ -62,4 +62,43 @@ describe("registerUser", () => {
     expect(issueEmailVerification).not.toHaveBeenCalled();
     expect(afterTasks).toHaveLength(0);
   });
+
+  it("is rate limited before reading the form", async () => {
+    vi.mocked(rateLimitAction).mockResolvedValue("Too many attempts. Please slow down and try again shortly.");
+    expect(await registerUser({}, formData(SIGNUP))).toEqual({ formError: "Too many attempts. Please slow down and try again shortly." });
+    expect(mockDb.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for bad input", async () => {
+    const res = await registerUser({}, formData({ ...SIGNUP, email: "nope", confirmPassword: "different1" }));
+    expect(res.errors?.email).toBeTruthy();
+    expect(res.errors?.confirmPassword).toEqual(["Passwords do not match"]);
+    expect(mockDb.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["ADMIN", "AUTHENTICATOR"])("won't create an %s account from the signup form", async (role) => {
+    const res = await registerUser({}, formData({ ...SIGNUP, role }));
+    expect(res.errors?.role).toBeTruthy();
+    expect(mockDb.user.create).not.toHaveBeenCalled();
+  });
+
+  it("stores a bcrypt hash, never the password, and only the whitelisted fields", async () => {
+    await registerUser({}, formData({ ...SIGNUP, emailVerified: "2026-01-01", isProMember: "true", sellerTier: "PLATINUM" }));
+    const { data } = mockDb.user.create.mock.calls[0][0];
+    expect(Object.keys(data).sort()).toEqual(["email", "name", "passwordHash", "role"]);
+    expect(data.passwordHash).not.toContain(SIGNUP.password);
+    expect(data.passwordHash).toMatch(/^\$2[aby]\$10\$/);
+  });
+
+  it("reports a duplicate email that wins a race with this signup", async () => {
+    const { Prisma } = await import("@prisma/client");
+    mockDb.user.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("Unique", { code: "P2002", clientVersion: "6" }));
+    expect(await registerUser({}, formData(SIGNUP))).toEqual({ formError: "An account with this email already exists." });
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("rethrows any other database error", async () => {
+    mockDb.user.create.mockRejectedValue(new Error("connection lost"));
+    await expect(registerUser({}, formData(SIGNUP))).rejects.toThrow("connection lost");
+  });
 });

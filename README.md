@@ -146,7 +146,7 @@ actually allowed to.
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
 | Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
 | E2E testing | Playwright | Drives a real browser against a real local database for the checkout and bidding flows |
-| CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
+| CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test with coverage thresholds, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
 
 ## Project Structure
 
@@ -288,7 +288,7 @@ configure Prisma, replacing the older `package.json`-based setup.
 | `npm run vercel-build` | What Vercel runs: applies database migrations on production builds, then builds |
 | `npm run start` | Runs a production build you've already built |
 | `npm run lint` | Checks the code style with ESLint |
-| `npm test` | Runs the automated test suite once |
+| `npm test` | Runs the automated test suite once (`npm test -- --coverage` adds the coverage report and thresholds) |
 | `npm run test:e2e` | Runs the Playwright end-to-end tests against a real local database |
 | `npm run db:seed` | Fills the database with demo data |
 | `npm run db:migrate` | Applies database schema changes |
@@ -376,7 +376,12 @@ price and availability visible directly in Google), rather than as a plain blue 
 
 ```bash
 npm test
+npm test -- --coverage   # also measures coverage of src/actions and src/lib
 ```
+
+Coverage has minimum thresholds in `vitest.config.ts` (just under what the suite reaches today), and
+CI runs the tests with `--coverage`, so a change that lands without tests fails the build. The
+report is written to `coverage/`.
 
 The test suite covers the business logic described above (trend score, price suggestions, seller
 tiers), the sign-up form's validation rules, and the checkout/bidding Server Actions (commission

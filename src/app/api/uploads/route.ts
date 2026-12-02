@@ -19,7 +19,8 @@ export async function POST(req: NextRequest) {
 
   if (files.length === 0) return NextResponse.json({ error: "No files provided" }, { status: 400 });
 
-  const urls: string[] = [];
+  // Check every file before saving any, so a rejected batch leaves nothing
+  // half-uploaded in storage.
   for (const file of files) {
     if (!ALLOWED_TYPES.has(file.type)) {
       return NextResponse.json({ error: `Unsupported file type: ${file.type}` }, { status: 400 });
@@ -34,9 +35,10 @@ export async function POST(req: NextRequest) {
     if (!sniffedType || !ALLOWED_TYPES.has(sniffedType)) {
       return NextResponse.json({ error: `File content does not match an allowed image type: ${file.name}` }, { status: 400 });
     }
-
-    urls.push(await uploadAdapter.save(file));
   }
+
+  const urls: string[] = [];
+  for (const file of files) urls.push(await uploadAdapter.save(file));
 
   return NextResponse.json({ urls });
 }
