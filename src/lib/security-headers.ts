@@ -17,22 +17,36 @@
 //   form redirects against form-action.
 // - JSON-LD (<script type="application/ld+json">) is data, never executed,
 //   so script-src doesn't apply to it.
+// - connect-src: Sentry's ingest host, only when SENTRY_DSN is set.
+
+/** The origin the browser sends Sentry events to, from its DSN. Null for no or a bad DSN. */
+export function sentryIngestOrigin(dsn: string | undefined): string | null {
+  if (!dsn) return null;
+  try {
+    const url = new URL(dsn);
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
 
 export type CspOptions = {
   /** next dev: React needs eval for its debugging stacks. */
   isDev: boolean;
   /** Only behind HTTPS (Vercel); on http://localhost it would break every request. */
   upgradeInsecureRequests: boolean;
+  /** Origin the browser reports errors to (Sentry), when error tracking is on. */
+  errorReportingOrigin?: string | null;
 };
 
-export function buildContentSecurityPolicy({ isDev, upgradeInsecureRequests }: CspOptions) {
+export function buildContentSecurityPolicy({ isDev, upgradeInsecureRequests, errorReportingOrigin }: CspOptions) {
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https://lh3.googleusercontent.com",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${errorReportingOrigin ? ` ${errorReportingOrigin}` : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://accounts.google.com",

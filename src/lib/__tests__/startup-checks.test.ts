@@ -36,14 +36,14 @@ describe("register (instrumentation)", () => {
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { register } = await import("@/instrumentation");
-    register();
+    await register();
     return warn;
   }
 
   it("logs the warning once on a production Node server", async () => {
     const warn = await runRegister({ NODE_ENV: "production", NEXT_RUNTIME: "nodejs", NEXT_PHASE: "phase-production-server" });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(UPSTASH_MISSING_WARNING);
+    expect(JSON.parse(warn.mock.calls[0][0] as string)).toEqual({ level: "warn", msg: UPSTASH_MISSING_WARNING });
   });
 
   it("stays quiet in the edge runtime and during next build", async () => {

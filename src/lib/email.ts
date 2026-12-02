@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -17,13 +19,14 @@ interface EmailAdapter {
  */
 class ConsoleEmailAdapter implements EmailAdapter {
   async send(message: EmailMessage) {
-    console.log(`[email:dev] → ${message.to} — ${message.subject}`);
-    // Locally, print the links so verification and reset links can be
-    // followed. Never in production: they carry one-time tokens.
-    if (process.env.NODE_ENV !== "production") {
-      for (const [, href] of message.html.matchAll(/href="([^"]+)"/g)) {
-        console.log(`[email:dev]   link: ${href.replace(/&amp;/g, "&")}`);
-      }
+    // The logger masks the address (as***@example.com).
+    logger.info("Email not sent: no RESEND_API_KEY", { to: message.to, subject: message.subject });
+    // In local development only, print the links so verification and reset
+    // links can be followed without an inbox. Never in production: they
+    // carry one-time tokens.
+    if (process.env.NODE_ENV === "development") {
+      const links = [...message.html.matchAll(/href="([^"]+)"/g)].map(([, href]) => href.replace(/&amp;/g, "&"));
+      if (links.length > 0) logger.debug("Email links (development only)", { links });
     }
   }
 }
@@ -50,7 +53,8 @@ class ResendEmailAdapter implements EmailAdapter {
       }),
     });
     if (!res.ok) {
-      console.error(`[email] Resend request failed (${res.status}): ${await res.text()}`);
+      // Resend's error body describes the request, not the recipient.
+      logger.error("Resend request failed", { status: res.status, body: (await res.text()).slice(0, 500), subject: message.subject });
     }
   }
 }
@@ -67,5 +71,7 @@ const emailAdapter: EmailAdapter = process.env.RESEND_API_KEY ? new ResendEmailA
  * until it finishes instead of stopping it mid-request.
  */
 export function sendEmail(message: EmailMessage): Promise<void> {
-  return emailAdapter.send(message).catch((err) => console.error("[email] send failed:", err));
+  return emailAdapter
+    .send(message)
+    .catch((err) => logger.error("Email send failed", { subject: message.subject, error: err }));
 }

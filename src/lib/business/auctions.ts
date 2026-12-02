@@ -6,6 +6,7 @@ import { auctionWonEmail } from "@/lib/email-templates";
 import { commissionRateFor } from "@/lib/business/fees";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { formatINR } from "@/lib/money";
+import { logger } from "@/lib/logger";
 
 export type SettleResult =
   /** Not an ACTIVE auction past its end time (already settled, still running, or not an auction). */
@@ -199,7 +200,7 @@ export async function settleEndedAuctions(
       if (result.outcome === "unsold") summary.unsold++;
     } catch (err) {
       summary.failed++;
-      console.error(`[auctions] failed to settle listing ${id}:`, err);
+      logger.error("Failed to settle auction", { listingId: id, error: err });
     }
   }
   return summary;

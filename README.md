@@ -252,6 +252,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
 | `NEXT_PUBLIC_SITE_URL` | No | The site's public origin, used for links in emails, certificate QR codes (which open `/verify/<listingId>`), the sitemap and structured data. Defaults to `https://flex-vault.vercel.app`. It's built into the app, so redeploy after changing it |
 | `CONTACT_INBOX` | No | The address contact form messages are emailed to, with the sender as Reply-To. Leave blank and messages are logged to the console instead |
+| `SENTRY_DSN` | No | Turns on Sentry error tracking for the server, the proxy and the browser. Leave blank and the Sentry SDK is never loaded. Set it before building: the browser's copy is baked in at build time |
 | `CRON_SECRET` | In production | Protects the daily Vercel Cron jobs in `vercel.json`: `/api/cron/settle-auctions` closes ended auctions, and `/api/cron/recompute-trends` rescores every product from the last week's watchlist adds, bids, orders and disputes. Without it both endpoints refuse every request. Ended auctions are also settled whenever their product page is viewed, and admins can recompute trends from `/dashboard/admin/trends` |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need
@@ -458,7 +459,7 @@ Nothing else about the app is tied to Vercel specifically:
    (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), and Resend (`RESEND_API_KEY` /
    `EMAIL_FROM`) for uploads that survive redeploys, rate limiting, and real order/bid/authentication
    emails — without them, the app still works, just with local-disk uploads, no rate limiting, and
-   emails logged to the console instead of sent.
+   emails logged to the console instead of sent. Set `SENTRY_DSN` too if you want error tracking.
 4. Run `npx prisma migrate deploy` against your production database before the new code goes
    live. On Vercel this happens automatically: Vercel runs `npm run vercel-build`
    ([scripts/vercel-build.sh](scripts/vercel-build.sh)), which applies pending migrations on
@@ -466,6 +467,21 @@ Nothing else about the app is tied to Vercel specifically:
    migration fails the build, so the previous deployment stays live. Preview builds don't migrate,
    because they share the production database.
 5. Run `npm run build && npm start`, or just deploy through Vercel's Next.js integration.
+
+### Logs and error tracking
+
+Server and browser code log through `src/lib/logger.ts`, which writes one JSON object per line
+(`{"level":"…","msg":"…","context":{…}}`), so Vercel's log search can filter on fields. Context is
+redacted before it is written: passwords, tokens, secrets, cookies and similar keys become
+`[redacted]`, postal addresses and phone numbers are dropped, and email addresses are masked
+(`as***@example.com`). Nothing in `src/` calls `console` directly.
+
+With `SENTRY_DSN` set, server errors (pages, route handlers, Server Actions and the proxy, via
+`onRequestError` in `src/instrumentation.ts`) and errors caught by the error boundaries are sent to
+Sentry. Events are scrubbed first (`src/lib/sentry.ts`): no cookies, auth headers, IP addresses,
+form bodies or query strings, and the user is reduced to their id. Only errors are sent: no
+performance tracing, session replay or log shipping, and no source-map upload, so production stack
+traces point at minified code.
 
 ## Design Decisions & Philosophy
 

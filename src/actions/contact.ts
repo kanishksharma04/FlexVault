@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email";
 import { contactMessageEmail } from "@/lib/email-templates";
 import { rateLimitAction } from "@/lib/rate-limit";
 import { parseContactForm, type ContactInput } from "@/lib/validations/contact";
+import { logger } from "@/lib/logger";
 
 export type ContactState = {
   success?: boolean;
@@ -31,7 +32,8 @@ export async function submitContact(_prev: ContactState, formData: FormData): Pr
 
   const inbox = process.env.CONTACT_INBOX;
   if (!inbox) {
-    console.log("[contact] CONTACT_INBOX is not set; message not emailed:", parsed.data);
+    // Not the message itself: it holds the visitor's name and email.
+    logger.warn("Contact message not emailed: CONTACT_INBOX is not set", { messageLength: parsed.data.message.length });
     return { success: true };
   }
 

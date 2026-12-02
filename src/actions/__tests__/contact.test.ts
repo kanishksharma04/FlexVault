@@ -64,17 +64,19 @@ describe("submitContact", () => {
     expect(afterTasks).toHaveLength(0);
   });
 
-  it("logs the message instead when CONTACT_INBOX isn't set", async () => {
+  it("logs a warning, without the sender's details, when CONTACT_INBOX isn't set", async () => {
     vi.stubEnv("CONTACT_INBOX", "");
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     expect(await submitContact({}, formData(VALID))).toEqual({ success: true });
     expect(afterTasks).toHaveLength(0);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("CONTACT_INBOX is not set"), {
-      name: "Asha <Rao>",
-      email: "asha@example.com",
-      message: "Line one\nLine two <script>",
+    const line = warn.mock.calls[0][0] as string;
+    expect(JSON.parse(line)).toEqual({
+      level: "warn",
+      msg: "Contact message not emailed: CONTACT_INBOX is not set",
+      context: { messageLength: VALID.message.length },
     });
-    log.mockRestore();
+    for (const personal of ["Asha", "asha@example.com", "Line one"]) expect(line).not.toContain(personal);
+    warn.mockRestore();
   });
 });

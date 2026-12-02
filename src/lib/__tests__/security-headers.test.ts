@@ -54,3 +54,14 @@ describe("securityHeaders", () => {
     expect(headers["Permissions-Policy"]).toContain("camera=()");
   });
 });
+
+describe("error reporting origin", () => {
+  it("lets the browser reach Sentry only when it's configured", () => {
+    const off = directives(buildContentSecurityPolicy({ isDev: false, upgradeInsecureRequests: true }));
+    expect(off["connect-src"]).toEqual(["'self'"]);
+    const on = directives(
+      buildContentSecurityPolicy({ isDev: false, upgradeInsecureRequests: true, errorReportingOrigin: "https://o1.ingest.sentry.io" })
+    );
+    expect(on["connect-src"]).toEqual(["'self'", "https://o1.ingest.sentry.io"]);
+  });
+});

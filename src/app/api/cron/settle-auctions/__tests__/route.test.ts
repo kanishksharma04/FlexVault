@@ -56,4 +56,21 @@ describe("GET /api/cron/settle-auctions", () => {
     expect((await GET(request("Bearer undefined"))).status).toBe(401);
     expect(settleEndedAuctions).not.toHaveBeenCalled();
   });
+
+  it("logs a JSON summary line when the job runs", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await GET(request(`Bearer ${SECRET}`));
+    const entry = JSON.parse(info.mock.calls[0][0] as string);
+    expect(entry).toMatchObject({ level: "info", msg: "Cron job finished", context: { job: "settle-auctions" } });
+    info.mockRestore();
+  });
+
+  it("logs a refused call without the Authorization header it sent", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await GET(request("Bearer wrong-but-close-secret"));
+    const line = warn.mock.calls[0][0] as string;
+    expect(JSON.parse(line)).toEqual({ level: "warn", msg: "Cron call refused", context: { job: "settle-auctions", cronConfigured: true } });
+    expect(line).not.toContain("wrong-but-close");
+    warn.mockRestore();
+  });
 });
