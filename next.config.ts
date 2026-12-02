@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Public pages prerender into a static shell from "use cache" data; the
@@ -14,11 +15,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ],
+        // CSP, frame and HSTS headers; see src/lib/security-headers.ts.
+        headers: securityHeaders({
+          isDev: process.env.NODE_ENV === "development",
+          upgradeInsecureRequests: Boolean(process.env.VERCEL),
+        }),
       },
     ];
   },

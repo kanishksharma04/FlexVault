@@ -13,7 +13,7 @@ const redis =
 
 const limiters = new Map<string, Ratelimit>();
 
-function getLimiter(name: string, requests: number, window: `${number} ${"s" | "m"}`) {
+function getLimiter(name: string, requests: number, window: Window) {
   if (!redis) return null;
   let limiter = limiters.get(name);
   if (!limiter) {
@@ -33,21 +33,42 @@ function clientIpFromHeaders(reqHeaders: Headers) {
   );
 }
 
+type Window = `${number} ${"s" | "m"}`;
+
 /**
- * Returns null when the request is allowed, or a 429 response when the
- * per-IP limit for `name` has been exceeded. No-op (always allows) until
- * UPSTASH_REDIS_REST_URL/TOKEN are set.
+ * Who a request is counted against: always the client IP, and the user too
+ * when one is logged in. Keying by user id as well stops a logged-in user
+ * from dodging the limit by rotating IPs; keying by IP as well stops one
+ * client from spreading requests over many accounts.
+ */
+export function rateLimitKeys(reqHeaders: Headers, userId?: string | null) {
+  const keys = [`ip:${clientIpFromHeaders(reqHeaders)}`];
+  if (userId) keys.push(`user:${userId}`);
+  return keys;
+}
+
+// Every key must be under the limit; any one over it rejects the request.
+async function limitAll(limiter: Ratelimit, keys: string[]) {
+  const results = await Promise.all(keys.map((key) => limiter.limit(key)));
+  return results.find((r) => !r.success) ?? results[0];
+}
+
+/**
+ * Returns null when the request is allowed, or a 429 response when the limit
+ * for `name` has been exceeded for this IP (or, with `userId`, this user).
+ * No-op (always allows) until UPSTASH_REDIS_REST_URL/TOKEN are set.
  */
 export async function rateLimit(
   req: NextRequest,
   name: string,
   requests: number,
-  window: `${number} ${"s" | "m"}`
+  window: Window,
+  options: { userId?: string | null } = {}
 ) {
   const limiter = getLimiter(name, requests, window);
   if (!limiter) return null;
 
-  const { success, limit, remaining, reset } = await limiter.limit(clientIpFromHeaders(req.headers));
+  const { success, limit, remaining, reset } = await limitAll(limiter, rateLimitKeys(req.headers, options.userId));
   if (success) return null;
 
   return Response.json(
@@ -64,18 +85,28 @@ export async function rateLimit(
 }
 
 /**
- * Same per-IP limiting as `rateLimit`, but for use in Server Actions and
- * other request-scoped contexts that don't have a `NextRequest` (e.g.
- * `next-auth`'s `authorize` callback). Returns an error message when the
- * limit for `name` has been exceeded, or null when the request is allowed.
+ * Same limiting as `rateLimit`, but for use in Server Actions and other
+ * request-scoped contexts that don't have a `NextRequest` (e.g. `next-auth`'s
+ * `authorize` callback). Pass `userId` when the caller is logged in so the
+ * limit follows the account as well as the IP. Returns an error message when
+ * the limit for `name` has been exceeded, or null when the request is allowed.
  */
-export async function rateLimitAction(name: string, requests: number, window: `${number} ${"s" | "m"}`) {
+export async function rateLimitAction(
+  name: string,
+  requests: number,
+  window: Window,
+  options: { userId?: string | null } = {}
+) {
   const limiter = getLimiter(name, requests, window);
   if (!limiter) return null;
 
-  const reqHeaders = await headers();
-  const { success } = await limiter.limit(clientIpFromHeaders(reqHeaders));
+  const { success } = await limitAll(limiter, rateLimitKeys(await headers(), options.userId));
   if (success) return null;
 
   return "Too many attempts. Please slow down and try again shortly.";
+}
+
+/** True when rate limiting is active (Upstash credentials are configured). */
+export function rateLimitingEnabled() {
+  return redis !== null;
 }

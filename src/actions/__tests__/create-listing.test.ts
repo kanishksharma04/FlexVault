@@ -5,6 +5,7 @@ import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { isOwnUploadUrl } from "@/lib/uploads";
 import { toPaise } from "@/lib/money";
 import { MAX_LISTING_PRICE_INR } from "@/lib/business/constants";
+import { rateLimitAction } from "@/lib/rate-limit";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
 // only needs to stand in for the no-args `() => Promise<Session | null>` form
@@ -24,6 +25,7 @@ vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({ rateLimitAction: vi.fn() }));
 
 const seller = {
   user: { id: "seller1", role: "SELLER" as const, sellerTier: "BRONZE", isProMember: false, name: "", email: "" },
@@ -64,6 +66,7 @@ function uploadPath(i: number) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(rateLimitAction).mockResolvedValue(null);
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
   signInAs(seller);
   mockDb.product.findUnique.mockResolvedValue({ archivedAt: null });
@@ -86,6 +89,15 @@ describe("createListing", () => {
     signInAs({ user: { ...seller.user, emailVerified: null } });
     const result = await createListing({}, formData());
     expect(result.error).toMatch(/verify your email/i);
+    expect(mockDb.listing.create).not.toHaveBeenCalled();
+  });
+
+  it("is rate limited per user and IP before touching the database", async () => {
+    vi.mocked(rateLimitAction).mockResolvedValue("Too many attempts. Please slow down and try again shortly.");
+    const result = await createListing({}, formData());
+    expect(rateLimitAction).toHaveBeenCalledWith("create-listing", 10, "1 m", { userId: "seller1" });
+    expect(result.error).toMatch(/too many attempts/i);
+    expect(mockDb.product.findUnique).not.toHaveBeenCalled();
     expect(mockDb.listing.create).not.toHaveBeenCalled();
   });
 

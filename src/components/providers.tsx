@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/zod-config";
 import { useState } from "react";
 import { SessionProvider } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

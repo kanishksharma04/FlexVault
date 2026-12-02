@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { toPaise } from "@/lib/money";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { createListingSchema } from "@/lib/validations/listing";
+import { rateLimitAction } from "@/lib/rate-limit";
 
 export type CreateListingState = {
   error?: string;
@@ -17,6 +18,9 @@ export async function createListing(_prev: CreateListingState, formData: FormDat
   const seller = await requireRole("SELLER", "ADMIN");
   if (!seller) return { error: "You must be logged in as a seller to list an item." };
   if (!seller.emailVerified) return { error: VERIFY_EMAIL_FIRST };
+
+  const limitError = await rateLimitAction("create-listing", 10, "1 m", { userId: seller.id });
+  if (limitError) return { error: limitError };
 
   // The sell form takes rupees; the listing stores integer paise. Blank or
   // non-numeric input becomes NaN/0 and fails the schema's price check.

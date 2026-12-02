@@ -5,6 +5,7 @@ import { updateTag } from "next/cache";
 import { submitOrder } from "../checkout";
 import { refreshLowestAsk } from "@/lib/business/lowest-ask";
 import { toPaise } from "@/lib/money";
+import { rateLimitAction } from "@/lib/rate-limit";
 
 // `auth` is typed for both its RSC and middleware-wrapper overloads; the mock
 // only needs to stand in for the no-args `() => Promise<Session | null>` form
@@ -38,6 +39,7 @@ vi.mock("@/lib/business/lowest-ask", () => ({ refreshLowestAsk: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({ rateLimitAction: vi.fn() }));
 
 // after() is queued, not run, so tests can check the email waits for it.
 const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as Array<() => unknown> }));
@@ -117,6 +119,7 @@ function signInAs(s: { user: { id: string } & Record<string, unknown> } | null) 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(rateLimitAction).mockResolvedValue(null);
   afterTasks.length = 0;
   mockDb.$transaction.mockImplementation(async (arg: unknown) => {
     if (typeof arg === "function") return (arg as (tx: typeof mockDb) => unknown)(mockDb);
@@ -135,6 +138,18 @@ describe("submitOrder", () => {
     signInAs({ user: { ...session.user, emailVerified: null } });
     const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
     expect(result.error).toMatch(/verify your email/i);
+    expect(mockDb.listing.findMany).not.toHaveBeenCalled();
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("is rate limited per user and IP before touching the database", async () => {
+    signInAs(session);
+    vi.mocked(rateLimitAction).mockResolvedValue("Too many attempts. Please slow down and try again shortly.");
+
+    const result = await submitOrder({}, formData({ listingId: "l1", ...SHIPPING_FIELDS }));
+
+    expect(rateLimitAction).toHaveBeenCalledWith("checkout", 5, "1 m", { userId: session.user.id });
+    expect(result.error).toMatch(/too many attempts/i);
     expect(mockDb.listing.findMany).not.toHaveBeenCalled();
     expect(mockDb.$transaction).not.toHaveBeenCalled();
   });

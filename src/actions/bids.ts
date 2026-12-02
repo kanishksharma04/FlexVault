@@ -23,7 +23,7 @@ export async function placeBid(_prev: PlaceBidState, formData: FormData): Promis
   if (!user) return { error: "Log in to place a bid." };
   if (!user.emailVerified) return { error: VERIFY_EMAIL_FIRST };
 
-  const limitError = await rateLimitAction("place-bid", 10, "10 s");
+  const limitError = await rateLimitAction("place-bid", 10, "10 s", { userId: user.id });
   if (limitError) return { error: limitError };
 
   const listingId = String(formData.get("listingId") ?? "");

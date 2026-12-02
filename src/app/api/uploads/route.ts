@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = await rateLimit(req, "uploads", 20, "1 m");
+  const limited = await rateLimit(req, "uploads", 20, "1 m", { userId: user.id });
   if (limited) return limited;
 
   const formData = await req.formData();

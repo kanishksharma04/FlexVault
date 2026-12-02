@@ -141,7 +141,7 @@ actually allowed to.
 | Login/accounts | Auth.js (NextAuth v5) | Email+password login (with Google sign-in as an option), sessions stored as signed tokens |
 | Client-side data fetching | TanStack Query, used sparingly | For the handful of things that need live updates without a full page reload |
 | File uploads | A small "storage adapter" — uses Vercel Blob if configured, otherwise saves to local disk in development | So uploads work out of the box locally, without needing a cloud account |
-| Rate limiting | Upstash Redis | Slows down repeated requests (login attempts, searches, etc.) from the same IP address. Does nothing if not configured |
+| Rate limiting | Upstash Redis | Slows down repeated requests (login attempts, searches, etc.) from the same IP address, and bids, checkouts, listings and uploads from the same user. Does nothing if not configured |
 | Email | A small "email adapter" — uses Resend if configured, otherwise logs the email to the console | So order/bid/authentication emails work the same way locally as uploads and rate limiting do — real once connected, harmless when not |
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
 | Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
@@ -413,7 +413,9 @@ add it to `WARM_UP_ROUTES` there. CI runs against a production build, so it skip
 
 - **Rate limiting** — repeated requests from the same IP address to login, sign-up, bidding, search,
   price suggestions, or uploads get slowed down (via Upstash), to make brute-force and spam attempts
-  harder.
+  harder. Bidding, checkout, creating a listing and uploads are also counted per logged-in user, so
+  switching IP addresses doesn't get around the limit. A production server logs one warning at
+  startup when the Upstash variables are missing, because then nothing is limited.
 - **Upload safety** — uploaded files are checked by reading their actual bytes (not just trusting the
   file type the browser claims), and saved under a random name rather than the name the uploader
   gave the file. This closes off a few common ways file uploads get abused.
@@ -422,10 +424,15 @@ add it to `WARM_UP_ROUTES` there. CI runs against a production build, so it skip
   `/dashboard/*`, `/sell`, and `/checkout` is only there for a smooth user experience, not as the
   actual security boundary. When an admin edits something, the server builds the exact set of fields
   allowed to change, rather than blindly saving whatever the browser sent.
-- **Response headers** — every page sets a few extra HTTP headers that reduce common attack surface:
+- **Response headers** — every page sets HTTP headers that reduce common attack surface (built in
+  `src/lib/security-headers.ts`, applied in `next.config.ts`): a Content Security Policy that only
+  loads scripts, styles, fonts and data from this site, `frame-ancestors 'none'` and
+  `X-Frame-Options: DENY` so other sites can't embed it, `Strict-Transport-Security`,
   `X-Content-Type-Options: nosniff`, a restrictive `Permissions-Policy`, and
-  `Referrer-Policy: strict-origin-when-cross-origin` (all set in `next.config.ts`). Uploaded SVG
-  images are served with extra restrictions so they can't run embedded scripts.
+  `Referrer-Policy: strict-origin-when-cross-origin`. The CSP has no per-request nonce, because a
+  nonce would force every page to render on each request and lose the cached static shells, so
+  inline scripts are allowed (Next.js and the theme script need them) while `eval` is not. Uploaded
+  SVG images are served with extra restrictions so they can't run embedded scripts.
 - **Only sending what's needed** — pages that show tables of data (like admin lists) explicitly
   choose which database fields to send to the browser, instead of sending the whole database record.
   This means things like a user's hashed password never leave the server, even by accident.

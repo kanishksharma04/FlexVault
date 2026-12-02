@@ -106,12 +106,13 @@ describe("placeBid", () => {
     expect(mockDb.$transaction).not.toHaveBeenCalled();
   });
 
-  it("is rate limited per IP before touching the database", async () => {
+  it("is rate limited per user and IP before touching the database", async () => {
     signInAs(session);
     vi.mocked(rateLimitAction).mockResolvedValue("Too many attempts. Please slow down and try again shortly.");
 
     const result = await placeBid({}, formData({ listingId: "l1", amount: "100" }));
 
+    expect(rateLimitAction).toHaveBeenCalledWith("place-bid", 10, "10 s", { userId: "bidder1" });
     expect(result.error).toMatch(/too many attempts/i);
     expect(mockDb.listing.findUnique).not.toHaveBeenCalled();
   });

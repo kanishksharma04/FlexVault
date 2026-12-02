@@ -24,7 +24,7 @@ export async function submitOrder(_prev: CheckoutState, formData: FormData): Pro
   if (!user) return { error: "You must be logged in to check out." };
   if (!user.emailVerified) return { error: VERIFY_EMAIL_FIRST };
 
-  const limitError = await rateLimitAction("checkout", 5, "1 m");
+  const limitError = await rateLimitAction("checkout", 5, "1 m", { userId: user.id });
   if (limitError) return { error: limitError };
 
   // Deduped: a repeated id must not buy (or be charged for) the same item twice.
