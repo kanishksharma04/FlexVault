@@ -8,6 +8,7 @@ vi.mock("@/actions/admin-products", () => ({
   createProduct: vi.fn(async () => ({})),
   updateProduct: vi.fn(async () => ({ success: true })),
   archiveProduct: vi.fn(async () => ({ success: true })),
+  updateProductImages: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/image", () => ({ default: (props: { alt: string }) => <span>{props.alt}</span> }));
@@ -57,5 +58,13 @@ describe("ProductsTable edit dialog", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Score must be a number between 0 and 100."));
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeTruthy(); // stays open to fix the value
+  });
+});
+
+describe("ProductsTable photos", () => {
+  it("shows the product's photos form in the edit dialog", () => {
+    openEdit();
+    expect(screen.getByRole("heading", { name: "Photos" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /upload product photos/i })).toBeTruthy();
   });
 });

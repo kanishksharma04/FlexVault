@@ -431,8 +431,9 @@ add it to `WARM_UP_ROUTES` there. CI runs against a production build, so it skip
   `X-Content-Type-Options: nosniff`, a restrictive `Permissions-Policy`, and
   `Referrer-Policy: strict-origin-when-cross-origin`. The CSP has no per-request nonce, because a
   nonce would force every page to render on each request and lose the cached static shells, so
-  inline scripts are allowed (Next.js and the theme script need them) while `eval` is not. Uploaded
-  SVG images are served with extra restrictions so they can't run embedded scripts.
+  inline scripts are allowed (Next.js and the theme script need them) while `eval` is not.
+- **Images** — the image optimizer only fetches from this site and the Vercel Blob store, and never
+  serves SVGs. Product photos are never hotlinked from other sites (see below).
 - **Only sending what's needed** — pages that show tables of data (like admin lists) explicitly
   choose which database fields to send to the browser, instead of sending the whole database record.
   This means things like a user's hashed password never leave the server, even by accident.
@@ -483,7 +484,12 @@ Because this is a demo/portfolio project, a few things are intentionally simulat
 
 - Payments and certificate hashes are faked — no real money moves and no blockchain is involved.
 - Product photos are generated as gradient placeholders (`src/lib/mock-image.ts`) rather than real
-  product photography, except for a handful of blog/drop cover images in `public/images/`.
+  product photography, except for a handful of blog/drop cover images in `public/images/`. An admin
+  can replace a product's placeholders with photos they own or are licensed to use, from the edit
+  dialog in Admin → Products (uploaded through the same adapter as listing photos, so production
+  needs Vercel Blob connected). Photos are never hotlinked from retailer sites; to clean up a
+  database that still has such links, run `scripts/replace-hotlinked-images.ts` (a dry run unless
+  given `--apply`; add `USE_LOCAL_DB=1` to target `.env` instead of `.env.local`).
 - Uploads saved to local disk (used automatically in development, in `src/lib/uploads.ts`) don't
   survive a redeploy or a serverless cold start — this fallback is meant for local development only,
   not production, unless Vercel Blob is connected.

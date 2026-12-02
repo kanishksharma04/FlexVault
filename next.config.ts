@@ -24,37 +24,12 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    dangerouslyAllowSVG: true,
-    contentDispositionType: "inline",
+    // Photos are either placeholders (data: URLs, never optimized), local
+    // uploads (/uploads, same origin) or Vercel Blob uploads. No retailer
+    // hosts: see src/lib/product-images.ts. SVGs are never optimized, and the
+    // CSP below stays as a second guard on anything the optimizer serves.
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
-    remotePatterns: [
-      { protocol: "https", hostname: "images.stockx.com" },
-      { protocol: "https", hostname: "images.europeanwatch.com" },
-      { protocol: "https", hostname: "upload.wikimedia.org" },
-      { protocol: "https", hostname: "www.bobswatches.com" },
-      { protocol: "https", hostname: "cdn2.jomashop.com" },
-      { protocol: "https", hostname: "hobbycars.co.uk" },
-      { protocol: "https", hostname: "www.toycarsusa.com" },
-      { protocol: "https", hostname: "creations.mattel.com" },
-      { protocol: "https", hostname: "shop.mattel.com" },
-      { protocol: "https", hostname: "www.hwmodels.com" },
-      { protocol: "https", hostname: "topcollectibles.com" },
-      { protocol: "https", hostname: "cdn10.bigcommerce.com" },
-      { protocol: "https", hostname: "www.jcardiecast.com" },
-      { protocol: "https", hostname: "krazycaterpillar.com" },
-      { protocol: "https", hostname: "www.tarmacworks.com" },
-      { protocol: "https", hostname: "www.hlj.com" },
-      { protocol: "https", hostname: "japan-figure.com" },
-      { protocol: "https", hostname: "us.bape.com" },
-      { protocol: "https", hostname: "image-cdn.hypb.st" },
-      { protocol: "https", hostname: "cultizm.com" },
-      { protocol: "https", hostname: "kith.com" },
-      { protocol: "https", hostname: "feature.com" },
-      { protocol: "https", hostname: "www.stadiumgoods.com" },
-      { protocol: "https", hostname: "www.fashionphile.com" },
-      { protocol: "https", hostname: "horizondiecast.com" },
-      { protocol: "https", hostname: "www.modelcarshouston.com" },
-    ],
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/uploads/**" }],
   },
 };
 

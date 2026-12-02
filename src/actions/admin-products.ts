@@ -6,7 +6,9 @@ import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
 import { mockProductImages } from "@/lib/mock-image";
 import { TREND_SCORE_ERROR, isValidTrendScore } from "@/lib/business/trend";
-import { CATALOG_TAG, HYPE_TICKER_TAG, expireTags } from "@/lib/cache-tags";
+import { CATALOG_TAG, HYPE_TICKER_TAG, expireTags, productTag } from "@/lib/cache-tags";
+import { isOwnUploadUrl } from "@/lib/uploads";
+import { MAX_PRODUCT_PHOTOS, placeholderImagesFor } from "@/lib/product-images";
 
 export type ProductFormState = { error?: string; success?: boolean };
 
@@ -73,5 +75,36 @@ export async function archiveProduct(id: string) {
   await db.product.update({ where: { id }, data: { archivedAt: new Date() } });
   revalidatePath("/dashboard/admin/products");
   expireTags(CATALOG_TAG, HYPE_TICKER_TAG); // drop it from every list and the ticker now
+  return { success: true };
+}
+
+/**
+ * Sets a product's photos, in order. Each one must be a photo uploaded through
+ * /api/uploads or one the product already has (so an admin can reorder or
+ * remove), never an arbitrary URL. An empty list restores the placeholders.
+ */
+export async function updateProductImages(id: string, images: unknown) {
+  if (!(await assertAdmin())) return { error: "Not authorized." };
+
+  if (!Array.isArray(images) || !images.every((url): url is string => typeof url === "string")) {
+    return { error: "Invalid photo list." };
+  }
+  const requested = [...new Set(images)];
+  if (requested.length > MAX_PRODUCT_PHOTOS) return { error: `A product can have up to ${MAX_PRODUCT_PHOTOS} photos.` };
+
+  const product = await db.product.findUnique({ where: { id }, select: { slug: true, name: true, brand: true, images: true } });
+  if (!product) return { error: "Product not found." };
+
+  const current = new Set(product.images);
+  if (!requested.every((url) => current.has(url) || isOwnUploadUrl(url))) {
+    return { error: "Photos must be uploaded here, not linked from another site." };
+  }
+
+  await db.product.update({
+    where: { id },
+    data: { images: requested.length > 0 ? requested : placeholderImagesFor(product) },
+  });
+  revalidatePath("/dashboard/admin/products");
+  expireTags(CATALOG_TAG, productTag(product.slug)); // cards and the product page show them
   return { success: true };
 }

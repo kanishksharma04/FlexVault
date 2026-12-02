@@ -1,7 +1,7 @@
 import { ListingType, ListingStatus, AuthDecision, Condition } from "@prisma/client";
 import { db } from "./lib/db";
 import { toPaise } from "../src/lib/money";
-import { PRODUCT_IMAGE_OVERRIDES } from "../src/lib/product-images";
+import { mockProductImages } from "../src/lib/mock-image";
 import { calcTrendScore, trendReasonSummary } from "../src/lib/business/trend";
 import { generateCertificateHash } from "../src/lib/business/certificate";
 
@@ -39,8 +39,7 @@ async function main() {
 
   for (const item of newStreetwear) {
     const fullName = `${item.brand} ${item.name}`;
-    const images = PRODUCT_IMAGE_OVERRIDES[fullName];
-    if (!images) throw new Error(`No sourced image for ${fullName}`);
+    const images = mockProductImages(fullName, item.name, 4);
 
     const existing = await db.product.findFirst({ where: { name: fullName } });
     if (existing) {

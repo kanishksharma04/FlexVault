@@ -17,6 +17,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger,
 } from "@/components/ui/dialog";
 import { createProduct, updateProduct, archiveProduct, type ProductFormState } from "@/actions/admin-products";
+import { ProductPhotosForm } from "@/components/admin/product-photos-form";
 
 export type AdminProductRow = {
   id: string;
@@ -147,7 +148,7 @@ export function ProductsTable({
       </Table>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Product</DialogTitle></DialogHeader>
           {editing && (
             <form
@@ -194,6 +195,7 @@ export function ProductsTable({
               </DialogFooter>
             </form>
           )}
+          {editing && <ProductPhotosForm key={editing.id} productId={editing.id} images={editing.images} />}
         </DialogContent>
       </Dialog>
 

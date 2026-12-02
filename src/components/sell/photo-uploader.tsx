@@ -10,10 +10,14 @@ export function PhotoUploader({
   urls,
   onChange,
   max,
+  label = "Upload inspection photos",
+  photoAlt = "Inspection photo",
 }: {
   urls: string[];
   onChange: (urls: string[]) => void;
   max: number;
+  label?: string;
+  photoAlt?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -51,7 +55,7 @@ export function PhotoUploader({
       >
         {uploading ? <Loader2 className="size-6 animate-spin" /> : <UploadCloud className="size-6" />}
         <span className="font-mono text-xs uppercase tracking-widest">
-          {uploading ? "Uploading..." : "Upload inspection photos"}
+          {uploading ? "Uploading..." : label}
         </span>
         <span className="text-[11px]">JPG, PNG, or WEBP — up to 8MB each, {max} photos max</span>
       </button>
@@ -68,11 +72,12 @@ export function PhotoUploader({
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
           {urls.map((url, i) => (
             <div key={url} className="group relative aspect-square overflow-hidden rounded-sm border border-border">
-              <Image src={url} alt={`Inspection photo ${i + 1}`} fill className="object-cover" />
+              <Image src={url} alt={`${photoAlt} ${i + 1}`} fill className="object-cover" />
               <button
                 type="button"
                 onClick={() => onChange(urls.filter((u) => u !== url))}
-                className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-vault/80 text-foreground opacity-0 transition group-hover:opacity-100"
+                aria-label={`Remove ${photoAlt.toLowerCase()} ${i + 1}`}
+                className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-vault/80 text-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
               >
                 <X className="size-3" />
               </button>
