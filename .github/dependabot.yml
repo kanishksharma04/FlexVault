@@ -1,0 +1,38 @@
+# Dependency update PRs. See "Upgrades to watch" in the README for the
+# majors that need more than a version bump.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 10
+    groups:
+      # Minor and patch updates of every package arrive as one weekly PR.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+      # Major updates get their own PRs, except packages that have to move
+      # together: the Prisma CLI and client, and Next.js with its lint config.
+      prisma-major:
+        patterns:
+          - prisma
+          - "@prisma/*"
+        update-types:
+          - major
+      next-major:
+        patterns:
+          - next
+          - eslint-config-next
+        update-types:
+          - major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Kolkata

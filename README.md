@@ -38,6 +38,7 @@ guided by how "trending" an item currently is.
 - [Testing](#testing)
 - [Security](#security)
 - [Deployment](#deployment)
+- [Upgrades to Watch](#upgrades-to-watch)
 - [Design Decisions & Philosophy](#design-decisions--philosophy)
 - [Known Limitations](#known-limitations)
 - [Future Improvements](#future-improvements)
@@ -152,7 +153,7 @@ actually allowed to.
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
 | Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
 | E2E testing | Playwright + axe | Drives a real browser against a real local database for checkout, bidding, sign-in, admin access and SEO tags, and scans the main pages for accessibility problems |
-| CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test with coverage thresholds, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
+| CI | GitHub Actions + Dependabot | Two jobs on every push/PR to `main`: a production dependency audit, type-check, lint, unit test with coverage thresholds, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
 
 ## Project Structure
 
@@ -570,6 +571,44 @@ Sentry. Events are scrubbed first (`src/lib/sentry.ts`): no cookies, auth header
 form bodies or query strings, and the user is reduced to their id. Only errors are sent: no
 performance tracing, session replay or log shipping, and no source-map upload, so production stack
 traces point at minified code.
+
+## Upgrades to Watch
+
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens one grouped pull request a
+week with every minor and patch update, and a separate one for each major (Prisma's CLI and client
+move together, and so do Next.js and `eslint-config-next`). GitHub Actions versions are checked
+monthly. CI runs `npm audit --omit=dev --audit-level=high` before anything else, so a high or
+critical advisory in a production dependency fails the build until it's patched. Advisories in
+dev-only tools don't fail it; check them with a plain `npm audit` now and then, and never run
+`npm audit fix --force`, which can install breaking majors.
+
+Most updates only need CI to pass. These need more than merging the pull request:
+
+- **next-auth (Auth.js) 5, from beta to stable.** The app runs on `5.0.0-beta.x`; npm's `latest`
+  tag is still 4.x, and the Auth.js project is now part of Better Auth, which recommends Better Auth
+  for new projects, so a stable 5.0 may be slow to come. Beta releases can change behaviour
+  between versions, so read each one's notes. When moving to stable, or to another library, recheck `src/lib/auth.ts` and
+  `src/lib/auth.config.ts` (the `jwt`/`session` callbacks carry the role and the `sessionVersion`
+  that a password reset bumps), the `@auth/prisma-adapter` version, the `AUTH_*` variable names,
+  and run `e2e/sign-in.spec.ts` and `e2e/admin-access.spec.ts`.
+- **The next Prisma major.** The app is on Prisma 6 with the `prisma-client-js` generator and the
+  database URL in `prisma/schema.prisma`; npm already has 7 and 8. Prisma 7 changes how the client
+  is built and connects: `prisma-client-js` is on its way out in favour of the `prisma-client`
+  generator (which needs an `output` path and no longer writes into `node_modules`), every client
+  needs a driver adapter (`@prisma/adapter-pg` for Postgres), the URL moves into `prisma.config.ts`
+  (which already loads `.env` itself), it ships as an ES module, and it needs Node 20.19 or newer.
+  Follow the upgrade guide one major at a time on a branch, then check with
+  `npx prisma migrate diff` against a scratch database that the schema hasn't changed, and run the
+  unit tests, `npm run build` (it prerenders from the database) and the e2e suite.
+  `scripts/vercel-build.sh` runs `prisma migrate deploy` with the new version on the next
+  production build (previews don't migrate, since they share the production database), so run it
+  against a scratch database first.
+- **Next.js majors.** The app depends on Cache Components (`"use cache"`, `cacheTag`, `cacheLife`),
+  `src/proxy.ts`, the metadata API and `next/og`. Before upgrading, read the guide shipped in
+  `node_modules/next/dist/docs/` for the new version and any upgrade reminders `next dev` or
+  `next build` print (see `AGENTS.md`). After upgrading, check that `next build` still prerenders
+  the public pages, and run the e2e suite in CI mode (`CI=1 npm run test:e2e`), which uses a
+  production build.
 
 ## Design Decisions & Philosophy
 

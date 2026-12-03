@@ -51,6 +51,12 @@ jobs:
 
       - run: npm ci
 
+      - name: Audit production dependencies
+        # Fails on a high or critical advisory in anything that ships to
+        # production. Dev-only tools (build, lint, test) are left out: their
+        # advisories rarely reach users, and Dependabot raises their fixes.
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Typecheck
         run: npx tsc --noEmit
 
