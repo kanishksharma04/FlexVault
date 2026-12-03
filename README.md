@@ -9,7 +9,7 @@
 [![CI](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml/badge.svg)](https://github.com/kanishksharma04/FlexVault/actions/workflows/ci.yml)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue?logo=typescript)](https://www.typescriptlang.org)
-[![License](https://img.shields.io/badge/license-proprietary-lightgrey)](#license)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
 
@@ -73,11 +73,17 @@ what their role permits.
 | **Cart & checkout** | Add multiple listings to a cart (saved in your browser), then check out in a 3-step flow (shipping → payment → review). Prices, commission, and insurance are all recalculated on the server so nothing can be tampered with from the browser |
 | **Selling** | A 6-step guided flow for listing an item, with an automatic price suggestion (based on recent sales and current trend) and photo upload with server-side checks that the files are really images |
 | **Bidding** | Live auctions. The database guarantees two people can't both "win" the same bid at the same instant |
+| **Auctions settle themselves** | When an auction ends, the highest bid wins (the earlier bid wins a tie), every other bid is marked lost, and the winner gets an order to add a shipping address to. An auction with no bids is archived. Settling runs from a daily cron and whenever someone opens the product page, so an ended auction never waits for the cron |
+| **Order lifecycle** | Orders move `PLACED` → `AUTHENTICATED` → `SHIPPED` → `DELIVERED`. Admins authenticate or cancel, the seller marks the order shipped (with an optional tracking number), and the buyer confirms delivery. The buyer can open a dispute on a shipped order, or on a delivered one within 7 days; an admin resolves it as delivered or returned |
+| **Payouts** | Confirming delivery records the seller's payout (price minus their commission), due after their tier's payout period (7 days for Bronze down to 1 for Platinum). Admins mark payouts paid from `/dashboard/admin/payouts`; a dispute holds the payout and a return cancels it. Delivered sales also move the seller up a tier once they pass the next threshold |
 | **Authentication queue** | Every new listing starts as "pending" until an admin or authenticator reviews it — approving it (which issues a certificate + QR code) or rejecting it with a reason |
+| **Certificate check** | The QR code on a certificate opens `/verify/<listingId>?cert=<code>`, a public page that says whether the code matches the certificate on record for that listing |
+| **Accounts** | Sign-up sends an email verification link (valid for a day; a banner offers to resend it). "Forgot password" emails a reset link valid for an hour; using it changes the password and signs the account out everywhere |
 | **Notifications** | Placing an order, getting outbid, and an authentication decision each send an email — to your console in local dev, or for real once Resend is connected |
-| **Seller tiers & Pro membership** | Sellers move from Bronze to Platinum as they sell more, unlocking lower fees and faster payouts. A paid "Pro" membership adds an extra discount on top |
-| **Trend intelligence** | A configurable formula scores how "hot" each product is right now, shown across the site and in a public "Hype Feed" |
-| **Dashboards** | A different dashboard for each role — buyers see orders/wishlist/bids, sellers see their listings/sales/payouts, admins see everything plus the authentication queue |
+| **Seller tiers & Pro membership** | Sellers move from Bronze to Platinum as they sell more, unlocking lower fees and faster payouts. "Pro" membership takes another 2 percentage points off the commission rate (a demo: joining is free, see [Known Limitations](#known-limitations)) |
+| **Live market** | `/market` shows each product's price move over the last 7 days, from the prices real sales and settled auctions recorded, bucketed by calendar day in India time |
+| **Trend intelligence** | Each product's trend score is recomputed daily from the last week's marketplace activity (watchlist adds, bids, orders and disputes, compared with the week before) and shown across the site and in a public "Hype Feed". Admins can tune the weights, override a score, or recompute on demand |
+| **Dashboards** | A different dashboard for each role — buyers see orders/wishlist/bids, sellers see their listings/orders/payouts, admins see everything plus the authentication queue, orders, disputes and payouts |
 | **Editorial** | A simple blog that admins can write and publish articles to |
 | **Light & dark mode** | A theme toggle in the header (and mobile menu) switches the whole site between a light and a dark color scheme. Your choice is remembered on your next visit |
 
@@ -93,7 +99,7 @@ what their role permits.
 │         │        (every write: checkout, bids, admin edits, etc.)  │
 │         │                                                          │
 │         └──  API routes (/api/*)  ──►  Prisma / Upstash            │
-│                  (search, price suggestions, file uploads)          │
+│                  (search, price suggestions, uploads, crons)        │
 │                                                                     │
 │  src/proxy.ts  ──►  quick "are you allowed here?" redirect (UX only)│
 │  Auth.js (login sessions)  ──►  Prisma                             │
@@ -145,7 +151,7 @@ actually allowed to.
 | Email | A small "email adapter" — uses Resend if configured, otherwise logs the email to the console | So order/bid/authentication emails work the same way locally as uploads and rate limiting do — real once connected, harmless when not |
 | Validation | Zod, plus manual checks in every Server Action | Zod checks that form data is shaped correctly before it's used |
 | Testing | Vitest + Testing Library | Unit/component tests for business logic and Server Actions, run against a mocked database |
-| E2E testing | Playwright + axe | Drives a real browser against a real local database for the checkout and bidding flows, and scans the main pages for accessibility problems |
+| E2E testing | Playwright + axe | Drives a real browser against a real local database for checkout, bidding, sign-in, admin access and SEO tags, and scans the main pages for accessibility problems |
 | CI | GitHub Actions | Two jobs on every push/PR to `main`: type-check, lint, unit test with coverage thresholds, and build; and a separate job that runs the Playwright suite against a throwaway Postgres service container |
 
 ## Project Structure
@@ -153,52 +159,68 @@ actually allowed to.
 ```
 src/
   actions/            Server Actions — every write to the database goes through here
-    admin-*.ts         Admin tools (managing users, products, categories, listings, orders, drops, trends, blog)
+    admin-*.ts         Admin tools (users, products, categories, orders and disputes, payouts, drops, trends, blog)
     auth.ts            Sign-up
     authentication.ts  Reviewing a listing in the authentication queue (approve/reject)
     bids.ts            Placing auction bids
+    buyer-orders.ts    Adding a shipping address to a won auction, confirming delivery, opening a dispute
     checkout.ts        Placing an order
+    contact.ts         The contact form
     create-listing.ts  Creating a new listing as a seller
+    email-verification.ts  Resending the email verification link
     listings.ts        Editing or archiving a seller's existing listing
-    membership.ts       Upgrading to Pro membership
-    watchlist.ts        Adding/removing an item from your watchlist
+    membership.ts      Joining or leaving Pro membership (a free demo)
+    password-reset.ts  Requesting a reset link and setting a new password
+    seller-orders.ts   Marking an order shipped
+    watchlist.ts       Adding/removing an item from your watchlist
   app/                 Every page and route, following Next.js's folder-based routing
-    (auth)/             Login, sign-up, forgot password
+    (auth)/             Login, sign-up, forgot and reset password, email verification
     browse/[category]/  The filterable, sortable product catalog
     product/[slug]/     A single product's page — photos, listings, trend gauge, certificate, related items
     checkout/           The cart checkout flow
-    sell/                The step-by-step "list an item" flow
+    sell/               The step-by-step "list an item" flow
     dashboard/
-      buyer/             Orders, saved items ("Digital Vault"), watchlist, active bids
-      seller/             Listings, sales, payouts, tier progress, Pro upsell
-      admin/               Authentication queue, full admin tools, trend settings, blog editing
-    trend/                The public "Hype Feed" of trending items
-    blog/                 Public blog pages
-    api/                  A few routes for things that need a plain HTTP endpoint (search, uploads, etc.)
+      buyer/            Orders, saved items ("Digital Vault"), portfolio, watchlist, active bids
+      seller/           Listings, orders to ship, payouts, tier progress, Pro
+      admin/            Authentication queue, orders and disputes, payouts, catalog tools, trend settings, blog editing
+    market/             Price moves over the last 7 days
+    trend/              The public "Hype Feed" of trending items
+    verify/[listingId]/  The public certificate check the QR code opens
+    blog/, drops/       Editorial pages
+    og/[kind]/[slug]/   Generated social preview images (see SEO below)
+    api/                A few routes for things that need a plain HTTP endpoint (search, uploads, crons)
   components/           Every reusable UI piece — buttons, cards, dashboard widgets, and so on
   lib/
-    business/            The actual formulas — trend score, price suggestions, commission and insurance fees, certificate hashing
-    queries/              Reusable database queries, grouped by which dashboard/page uses them
-    validations/           Zod schemas (the rules that check form input is valid)
+    business/           The actual formulas and jobs — trend score and its daily recompute, price suggestions, fees, tiers, auction settlement, delivery and payouts, the order status rules, certificates, market moves
+    queries/            Reusable database queries, grouped by which dashboard/page uses them
+    validations/        Zod schemas (the rules that check form input is valid)
     auth.ts, auth.config.ts  Login setup (split into two files — explained in Authentication Flow below)
-    auth-guards.ts        Shared "is this user allowed to do this?" helper functions
-    db.ts                 The single shared database connection
-    money.ts              Prices are stored as whole paise (₹1 = 100); converts rupees ↔ paise and formats ₹ amounts
-    rate-limit.ts          The Upstash-based rate limiter
+    auth-guards.ts      Shared "is this user allowed to do this?" helper functions
+    account-tokens.ts, tokens.ts  Password reset and email verification links
+    cron-auth.ts        Checks the `CRON_SECRET` on cron requests
+    db.ts               The single shared database connection
+    money.ts            Prices are stored as whole paise (₹1 = 100); converts rupees ↔ paise and formats ₹ amounts
+    rate-limit.ts       The Upstash-based rate limiter
     email.ts, email-templates.ts  The Resend-based email adapter and its message templates
-    uploads.ts             Picks where uploaded files get saved (cloud storage or local disk)
-    file-signature.ts       Checks that an uploaded file really is an image, not just labeled as one
-    theme.ts                Small helper that flips the site between light and dark mode
+    uploads.ts          Picks where uploaded files get saved (cloud storage or local disk)
+    file-signature.ts   Checks that an uploaded file really is an image, not just labeled as one
+    safe-redirect.ts    Only lets sign-in send you back to a page on this site
+    security-headers.ts  The Content Security Policy and other response headers
+    seo.ts              Titles, descriptions, canonical URLs and preview images for every page
+    logger.ts, sentry.ts  Structured logging and optional error tracking
+    theme.ts            Small helper that flips the site between light and dark mode
   hooks/
     use-theme.ts           Reads the current light/dark theme so components can react to it
   proxy.ts              The "are you allowed on this page?" redirect mentioned above
 prisma/
-  schema.prisma          The full database design (17 tables, 10 enums/categories)
-  seed.ts                 Fills the database with realistic demo data
-  migrations/              The history of database schema changes
-scripts/                 One-off maintenance scripts (fixing data, backfills, etc.)
-e2e/                     Playwright end-to-end tests for checkout, bidding and accessibility (see Testing below)
+  schema.prisma          The full database design (21 tables, 11 enums)
+  seed.ts                Fills the database with realistic demo data (and wipes what was there first)
+  migrations/            The history of database schema changes
+scripts/                 One-off maintenance scripts (fixing data, backfills, etc.) and the Vercel build script
+e2e/                     Playwright end-to-end tests: checkout, bidding, sign-in, admin access, SEO and accessibility (see Testing below)
 playwright.config.ts     Playwright configuration — starts the app and seeds e2e/ fixtures for you
+vercel.json              The daily cron schedule
+LICENSE                  MIT
 ```
 
 ## Getting Started
@@ -250,10 +272,10 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 | `BLOB_READ_WRITE_TOKEN` | No | Leave blank and file uploads save to your local disk instead. Vercel sets this automatically if you connect a Blob store |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | No | Leave blank and rate limiting is simply skipped. Set these (via Vercel's Storage tab or the Upstash console) to throttle repeated login/search/bid/upload requests |
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Leave blank and order confirmations, outbid notices, and authentication decisions are logged to the console instead of emailed. Get a key at [resend.com](https://resend.com) |
-| `NEXT_PUBLIC_SITE_URL` | No | The site's public origin, used for links in emails, certificate QR codes (which open `/verify/<listingId>`), the sitemap and structured data. Defaults to `https://flex-vault.vercel.app`. It's built into the app, so redeploy after changing it |
-| `CONTACT_INBOX` | No | The address contact form messages are emailed to, with the sender as Reply-To. Leave blank and messages are logged to the console instead |
+| `NEXT_PUBLIC_SITE_URL` | When deploying to another domain | The site's public origin, used for password reset and verification links in emails, certificate QR codes (which open `/verify/<listingId>`), canonical URLs, Open Graph tags, the sitemap and structured data. Defaults to `https://flex-vault.vercel.app`. It's built into the app, so redeploy after changing it |
+| `CONTACT_INBOX` | No | The address contact form messages are emailed to, with the sender as Reply-To. Leave blank and messages are logged to the console instead. Needs Resend to actually deliver |
 | `SENTRY_DSN` | No | Turns on Sentry error tracking for the server, the proxy and the browser. Leave blank and the Sentry SDK is never loaded. Set it before building: the browser's copy is baked in at build time |
-| `CRON_SECRET` | In production | Protects the daily Vercel Cron jobs in `vercel.json`: `/api/cron/settle-auctions` closes ended auctions, and `/api/cron/recompute-trends` rescores every product from the last week's watchlist adds, bids, orders and disputes. Without it both endpoints refuse every request. Ended auctions are also settled whenever their product page is viewed, and admins can recompute trends from `/dashboard/admin/trends` |
+| `CRON_SECRET` | In production | Protects the daily Vercel Cron jobs in `vercel.json`: `/api/cron/settle-auctions` closes ended auctions, and `/api/cron/recompute-trends` rescores every product from the last week's watchlist adds, bids, orders and disputes. Use 16 or more random characters; Vercel sends it as a bearer token. Without it both endpoints refuse every request, so trends only change when an admin recomputes them from `/dashboard/admin/trends`. Ended auctions are still settled whenever their product page is viewed |
 
 Every variable is documented in [`.env.example`](.env.example). You only strictly need
 `DATABASE_URL`, `AUTH_SECRET`, and `NEXTAUTH_URL` to run the app — every optional feature above
@@ -266,10 +288,10 @@ one file, `prisma/schema.prisma`, and get type-safe JavaScript queries automatic
 
 | Group | Tables |
 |---|---|
-| Accounts & people | `User`, `Account`, `Session`, `Address` |
+| Accounts & people | `User`, `Account`, `Session`, `Address`, `PasswordResetToken`, `EmailVerificationToken` |
 | Catalog | `Category`, `Product` |
-| Marketplace | `Listing`, `AuthenticationRecord`, `WatchlistItem`, `Bid`, `Order`, `Review` |
-| Trend engine | `TrendScore`, `TrendWeightConfig` |
+| Marketplace | `Listing`, `AuthenticationRecord`, `WatchlistItem`, `Bid`, `Order`, `Review`, `Payout` |
+| Market & trends | `PricePoint`, `TrendScore`, `TrendWeightConfig` |
 | Editorial | `BlogPost`, `Drop`, `DropProduct` |
 
 The app also defines a set of fixed categories (called "enums") for things like a listing's status,
@@ -338,16 +360,39 @@ search or file uploads:
 | `/api/search` | `GET` | Live product search by name, brand, or subcategory |
 | `/api/pricing-suggestion` | `GET` | Suggests a price range for a product, based on recent sales and its current trend score |
 | `/api/uploads` | `POST` | Uploads an image — checks the file is really an image, checks its size, and requires the uploader to be logged in |
+| `/api/cron/settle-auctions` | `GET` | Settles every auction that has ended. Called daily by Vercel Cron with `CRON_SECRET` |
+| `/api/cron/recompute-trends` | `GET` | Rescores every product from the last week's activity. Called daily by Vercel Cron with `CRON_SECRET` |
+| `/og/<kind>/<slug>` | `GET` | A 1200×630 PNG preview card for a product, category, drop or blog post, used as its `og:image`. Returns 404 for anything that isn't published |
 
 ## Business Logic
 
-- **Trend score** — a formula: `score = w1·mentionVelocity + w2·sentimentScore + w3·engagementGrowth`.
-  In plain terms: how fast people are talking about it, how positive that talk is, and how fast
-  interest is growing. Admins can adjust the weights (`w1`, `w2`, `w3`) at `/dashboard/admin/trends`,
-  or override a score manually.
-- **Seller tiers** — sellers move from Bronze up to Platinum as they sell more. Higher tiers pay a
-  lower commission (10% down to 8%) and get paid out faster. A paid Flex Vault Pro membership stacks
-  an extra discount on top of whatever tier a seller is at.
+- **Trend score** — a formula: `score = w1·mentionVelocity + w2·sentimentScore + w3·engagementGrowth`,
+  from 0 to 100. The inputs come from the site's own activity (`src/lib/business/trend-job.ts`):
+  mention velocity is the last 7 days' watchlist adds plus bids, log-scaled against the busiest
+  product; engagement growth compares bids, orders and watchlist adds with the 7 days before (50 is
+  flat, +25 per doubling); sentiment starts at 50 and drops 10 for each new dispute. The cron
+  recomputes every product daily. Admins can adjust the weights (`w1`, `w2`, `w3`) at
+  `/dashboard/admin/trends`, recompute on demand, or override a score manually.
+- **Seller tiers** — sellers move from Bronze up to Platinum as their delivered sales pass 10, 50
+  and 150. Higher tiers pay a lower commission (10% down to 8%) and get paid out faster (7 days down
+  to 1). Tiers only go up. Pro membership takes 2 percentage points off whatever tier a seller is at.
+- **Auction settlement** (`src/lib/business/auctions.ts`) — runs in one Serializable transaction, so
+  the cron and a page view settling the same auction can't both create an order. The winning bid
+  becomes `WON`, the rest `LOST`, the listing `SOLD`, and the winner gets a `PLACED` order; with no
+  bids the listing is archived.
+- **Order status rules** (`src/lib/business/order-status.ts`) — one table lists which moves are
+  allowed (`PLACED` → `AUTHENTICATED` or `CANCELLED`, `AUTHENTICATED` → `SHIPPED` or `CANCELLED`,
+  `SHIPPED` → `DELIVERED` or `DISPUTED`, `DELIVERED` → `DISPUTED` within the dispute window,
+  `DISPUTED` → `RETURNED` or `DELIVERED`), and every action that changes an order checks it.
+  Each change is a conditional update on the status the action read, so two people acting on the
+  same order at once can't both succeed.
+- **Payouts** (`src/lib/business/delivery.ts`) — delivery records a `PENDING` payout in the same
+  transaction, due after the seller's payout period, and checks the seller for a tier promotion. A
+  return cancels the pending payout.
+- **Market moves** (`src/lib/business/market.ts`) — every order, from checkout or a won auction,
+  records a price point. The market page compares each product's latest daily close with its close
+  as of 7 days earlier, using calendar days in India time. A product that hasn't sold since then
+  hasn't moved.
 - **Price suggestions** — a blend of what similar items recently sold for, and the item's current
   trend score, shown live while someone is listing an item for sale.
 - **Authentication workflow** — every new listing starts in a `PENDING_AUTH` state. An admin or
@@ -376,6 +421,16 @@ product's name, description, brand, category, and its current price or price ran
 same format used by real e-commerce sites so that results can show up as rich search results (with
 price and availability visible directly in Google), rather than as a plain blue link.
 
+Every page also has its own title (`<page> | Flex Vault`), description and canonical URL, built by
+`pageMetadata()` in `src/lib/seo.ts`, plus Open Graph and Twitter card tags for link previews.
+Products, categories, drops and blog posts use their own photo as the preview when it's one this
+site serves, and otherwise a card drawn on the fly at `/og/<kind>/<slug>`; every other page uses
+the site card from `src/app/opengraph-image.tsx`. Browse pages with filters in the query string
+share the category's canonical URL. Login, sign-up, checkout, sell, the dashboards and certificate
+pages are marked `noindex`, and search results are `noindex, follow`.
+`src/app/sitemap.ts` lists the public pages plus every live product, category, drop and published
+blog post, and `src/app/robots.ts` points crawlers at it.
+
 ## Testing
 
 ```bash
@@ -383,13 +438,17 @@ npm test
 npm test -- --coverage   # also measures coverage of src/actions and src/lib
 ```
 
-Coverage has minimum thresholds in `vitest.config.ts` (just under what the suite reaches today), and
-CI runs the tests with `--coverage`, so a change that lands without tests fails the build. The
-report is written to `coverage/`.
+Coverage of `src/actions` and `src/lib` has minimum thresholds in `vitest.config.ts`: 96% of
+statements and lines, 91% of branches and 97% of functions, just under what the suite reaches
+today. CI runs the tests with `--coverage`, so a change that lands without tests fails the build.
+The report is written to `coverage/`.
 
-The test suite covers the business logic described above (trend score, price suggestions, seller
-tiers), the sign-up form's validation rules, and the checkout/bidding Server Actions (commission
-math, insurance rules, and what happens when two requests conflict). CI runs the full suite —
+The suite (Vitest, about 90 files and 1,000 tests) runs against a mocked database. It covers the
+business logic described above (trend scores and the daily recompute, price suggestions, fees,
+tiers, auction settlement, the order status rules, payouts, market moves), every Server Action
+(validation, permission and ownership checks, the fields each one writes, and what happens when two
+requests conflict), the API and cron routes, the email templates, page metadata, and the theme's
+contrast. CI runs the full suite —
 type-checking, linting, tests, and a production build — on every push and pull request to `main`
 (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
@@ -403,7 +462,10 @@ While the tests above mock the database, these drive a real browser against a re
 database to check the checkout and bidding flows the way a user actually experiences them: adding
 a listing to the cart, filling out shipping, and placing an order; and placing bids, including two
 browser sessions bidding on the same auction listing at the same instant, to confirm the database
-really does let only one of them win.
+really does let only one of them win. The other specs check that signing in returns you to the page
+you came from and refuses outside callback URLs (`e2e/sign-in.spec.ts`), that authenticators only
+see their part of the admin area (`e2e/admin-access.spec.ts`), and that titles, canonical URLs,
+preview images, the sitemap and `noindex` tags come out right (`e2e/seo.spec.ts`).
 
 `e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the home,
 browse, product, login, sign-up and checkout pages and on each dashboard home, in both the light
@@ -450,6 +512,20 @@ add it to `WARM_UP_ROUTES` there. CI runs against a production build, so it skip
   `Referrer-Policy: strict-origin-when-cross-origin`. The CSP has no per-request nonce, because a
   nonce would force every page to render on each request and lose the cached static shells, so
   inline scripts are allowed (Next.js and the theme script need them) while `eval` is not.
+- **Account links** — password reset and email verification links carry a random 32-byte token, and
+  only its SHA-256 hash is stored, so a database leak can't be turned into working links. Reset
+  links expire after an hour and work once; using one deletes the account's other reset links and
+  signs it out everywhere (each session token carries a `sessionVersion` that a reset bumps). The
+  "forgot password" form answers the same way whether or not the address has an account, and both
+  forms are rate limited.
+- **Sign-in redirects** — `callbackUrl` is only followed when it is a path on this site
+  (`src/lib/safe-redirect.ts`), so a crafted login link can't bounce someone to another site.
+- **Crons** — the `/api/cron/*` routes compare the `Authorization` header with `CRON_SECRET` in
+  constant time and refuse everything when the secret isn't set.
+- **Orders under concurrency** — every order status change is a conditional update on the status
+  the action read, inside a transaction, and only the moves in `src/lib/business/order-status.ts`
+  are allowed, so a double click or two admins acting at once can't ship a cancelled order or pay
+  out twice.
 - **Images** — the image optimizer only fetches from this site and the Vercel Blob store, and never
   serves SVGs. Product photos are never hotlinked from other sites (see below).
 - **Only sending what's needed** — pages that show tables of data (like admin lists) explicitly
@@ -515,8 +591,15 @@ traces point at minified code.
 
 Because this is a demo/portfolio project, a few things are intentionally simulated rather than real:
 
-- Payments and certificate hashes are faked — no real money moves and no blockchain is involved.
-- Product photos are generated as gradient placeholders (`src/lib/mock-image.ts`) rather than real
+- **Payments are simulated.** Checkout lets you pick a payment method, but it collects no card or
+  UPI details and charges nothing; the order is simply recorded. Payouts are records an admin marks paid; no money reaches a seller. Shipping is a
+  status change plus an optional tracking number, with no courier behind it.
+- **Pro is a demo.** The Pro page shows a monthly price, but joining is free and nothing is billed.
+  Its commission discount is real within the app's fee math.
+- **Certificates are mock.** The certificate hash is a deterministic digest standing in for a
+  "blockchain" record; nothing is written to a chain. The `/verify` page checks a code against the
+  hash stored in this app's own database.
+- **Images are placeholders.** Product photos are generated as gradient placeholders (`src/lib/mock-image.ts`) rather than real
   product photography, except for a handful of blog/drop cover images in `public/images/`. An admin
   can replace a product's placeholders with photos they own or are licensed to use, from the edit
   dialog in Admin → Products (uploaded through the same adapter as listing photos, so production
@@ -532,7 +615,8 @@ Because this is a demo/portfolio project, a few things are intentionally simulat
 
 ## Future Improvements
 
-- Real payment processing (orders currently settle instantly into a simulated "escrow" state).
+- Real payment processing and shipping (orders are currently recorded without any money moving).
+- Trend scores fed by signals from outside the site, not only its own activity.
 - An image optimization pass on the images already committed to `public/images/`.
 
 ## Troubleshooting
@@ -575,8 +659,8 @@ you'd still like to contribute:
 
 1. Fork the repository and create a new branch for your change.
 2. Before opening a pull request, run `npm run lint`, `npx tsc --noEmit`, and `npm test` — CI runs
-   all three, plus a production build, on every pull request. If you touched checkout or bidding,
-   also run `npm run test:e2e` locally — CI runs it too, in its own job against a throwaway Postgres.
+   all three, plus a production build, on every pull request. If you touched checkout, bidding,
+   sign-in, listings or a page the e2e suite visits, also run `npm run test:e2e` locally — CI runs it too, in its own job against a throwaway Postgres.
 3. Follow the existing pattern in Server Actions: validate the input, re-check the user's
    permission/ownership against the database (start from `getCurrentUser()` or `requireRole()` in
    `src/lib/auth-guards.ts`, never the role in the session token), and explicitly list which fields
@@ -585,9 +669,12 @@ you'd still like to contribute:
 
 ## License
 
-There's no license file in this repository yet, so by default all rights are reserved by the
-author. If you're the maintainer and want to open-source this project, add a `LICENSE` file (for
-example, the MIT license) and update this section.
+Flex Vault is released under the [MIT License](LICENSE). You can use, copy, modify and distribute
+it, including commercially, as long as you keep the copyright and license notice. It comes with no
+warranty.
+
+Brand and product names in the demo data are trademarks of their owners and are only used to
+describe the items.
 
 ## Acknowledgements
 
