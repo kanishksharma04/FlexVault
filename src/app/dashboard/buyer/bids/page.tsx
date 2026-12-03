@@ -7,6 +7,9 @@ import { EmptyState } from "@/components/vault/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Active bids" };
 
 const STATUS_VARIANT: Record<string, "acid" | "hype" | "secondary" | "outline"> = {
   ACTIVE: "acid",

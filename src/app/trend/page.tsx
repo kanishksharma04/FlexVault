@@ -6,6 +6,15 @@ import { CategoryFilterTabs } from "@/components/trend/category-filter-tabs";
 import { HypeSpikeFeed } from "@/components/trend/hype-spike-feed";
 import { TrendGaugeCard } from "@/components/trend/trend-gauge-card";
 import { FeedGridSkeleton } from "@/components/vault/feed-grid-skeleton";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Hype feed",
+  description:
+    "Trend spikes across the vault: the sneakers, streetwear and collectibles gaining hype right now.",
+  path: "/trend",
+});
 
 type Props = { searchParams: Promise<{ category?: string | string[] }> };
 

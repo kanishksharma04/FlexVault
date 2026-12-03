@@ -1,5 +1,12 @@
 import { LayoutDashboard, Package, ShieldCheck, Heart, Gavel, Wallet } from "lucide-react";
 import { DashboardShell, type DashboardNavItem } from "@/components/dashboard/dashboard-shell";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: { default: "My vault", template: "%s · My vault | Flex Vault" },
+  robots: NO_INDEX,
+};
 
 const iconClass = "size-4 shrink-0";
 

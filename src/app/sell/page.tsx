@@ -1,5 +1,9 @@
 import { connection } from "next/server";
 import { SellWizard } from "@/components/sell/sell-wizard";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Sell an item", robots: NO_INDEX };
 
 /**
  * Per visitor (their cart, their session), so it renders on each request

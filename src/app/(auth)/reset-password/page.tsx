@@ -3,7 +3,8 @@ import Link from "next/link";
 import { passwordResetState } from "@/lib/account-tokens";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
-export const metadata: Metadata = { title: "Reset password", robots: { index: false } };
+// noindex comes from the (auth) layout.
+export const metadata: Metadata = { title: "Reset password" };
 
 type Props = { searchParams: Promise<{ token?: string | string[] }> };
 

@@ -1,11 +1,25 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Image from "next/image";
 import { getCachedDrop } from "@/lib/queries/cached";
 import { Countdown } from "@/components/vault/countdown";
 import { ProductCard } from "@/components/vault/product-card";
 import { Badge } from "@/components/ui/badge";
+import { generatedOgImage, NO_INDEX, pageMetadata, shareableImage } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const drop = await getCachedDrop(slug);
+  if (!drop) return { title: "Drop not found", robots: NO_INDEX };
+  return pageMetadata({
+    title: drop.title,
+    description: drop.description,
+    path: `/drops/${drop.slug}`,
+    image: shareableImage(drop.coverImage, generatedOgImage("drop", drop.slug)),
+  });
+}
 
 export default async function DropDetailPage({ params }: Props) {
   const { slug } = await params;

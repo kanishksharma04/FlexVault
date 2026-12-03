@@ -4,6 +4,13 @@ import { getFilteredProducts } from "@/lib/queries/browse";
 import { ProductCard } from "@/components/vault/product-card";
 import { EmptyState } from "@/components/vault/empty-state";
 import { SearchBar } from "@/components/search/search-bar";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Search",
+  // Result pages for every query would be thin duplicates; let crawlers follow the links instead.
+  robots: { index: false, follow: true },
+};
 
 type Props = { searchParams: Promise<{ q?: string | string[] }> };
 

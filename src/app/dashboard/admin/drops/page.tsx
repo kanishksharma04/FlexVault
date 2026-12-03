@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
 import { DropsTable } from "@/components/admin/drops-table";
 import { requirePageRole } from "@/lib/auth-guards";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Drops" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

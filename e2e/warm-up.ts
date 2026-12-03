@@ -10,6 +10,8 @@ export const WARM_UP_ROUTES = [
   "/browse/sneakers",
   "/login",
   "/signup",
+  "/faq",
+  `/og/product/${CHECKOUT_FIXTURE.productSlug}`,
   `/product/${CHECKOUT_FIXTURE.productSlug}`,
   `/product/${AUCTION_FIXTURE.productSlug}`,
   "/checkout",

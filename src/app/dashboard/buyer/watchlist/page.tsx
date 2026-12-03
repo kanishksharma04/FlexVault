@@ -3,6 +3,9 @@ import { auth } from "@/lib/auth";
 import { getBuyerWatchlist } from "@/lib/queries/buyer";
 import { EmptyState } from "@/components/vault/empty-state";
 import { WatchlistGrid } from "@/components/dashboard/watchlist-grid";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Watchlist" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

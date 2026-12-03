@@ -1,5 +1,9 @@
 import { connection } from "next/server";
 import { CheckoutWizard } from "@/components/checkout/checkout-wizard";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Checkout", robots: NO_INDEX };
 
 /**
  * Per visitor (their cart, their session), so it renders on each request

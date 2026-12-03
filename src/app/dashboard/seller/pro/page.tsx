@@ -5,6 +5,9 @@ import { ProMembershipButton } from "@/components/dashboard/pro-upgrade-button";
 import { ProDemoNote } from "@/components/vault/pro-demo-note";
 import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Flex Vault Pro" };
 
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,

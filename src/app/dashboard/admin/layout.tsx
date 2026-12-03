@@ -14,6 +14,13 @@ import {
 import { DashboardShell, type DashboardNavItem } from "@/components/dashboard/dashboard-shell";
 import { requirePageRole } from "@/lib/auth-guards";
 import { canAccessPath } from "@/lib/route-access";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: { default: "Admin dashboard", template: "%s · Admin dashboard | Flex Vault" },
+  robots: NO_INDEX,
+};
 
 const iconClass = "size-4 shrink-0";
 

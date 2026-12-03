@@ -7,6 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/vault/empty-state";
 import { cn } from "@/lib/utils";
 import { formatINR } from "@/lib/money";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Portfolio" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

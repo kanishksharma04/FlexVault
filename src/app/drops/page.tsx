@@ -5,6 +5,15 @@ import { getCachedDrops } from "@/lib/queries/cached";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { EmptyState } from "@/components/vault/empty-state";
 import { Badge } from "@/components/ui/badge";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Drops",
+  description:
+    "Curated runs of hype sneakers, streetwear and collectibles, refreshed regularly. Every item authenticated before it ships.",
+  path: "/drops",
+});
 
 export default async function DropsPage() {
   const drops = await getCachedDrops();

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PackageX } from "lucide-react";
 import { getCachedBrowseFacets, getCachedCategory, getCachedFilteredProducts } from "@/lib/queries/cached";
@@ -18,11 +19,28 @@ import {
 } from "@/components/ui/pagination";
 import { MAX_PAISE, toPaise } from "@/lib/money";
 import { Skeleton } from "@/components/ui/skeleton";
+import { generatedOgImage, NO_INDEX, pageMetadata } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ category: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/**
+ * Every filtered or sorted view of a category shares the category's
+ * canonical URL (no query string), so search engines index it once.
+ */
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
+  const { category: slug } = await params;
+  const category = await getCachedCategory(slug);
+  if (!category) return { title: "Category not found", robots: NO_INDEX };
+  return pageMetadata({
+    title: `Shop ${category.name}`,
+    description: `Buy and sell authenticated ${category.name.toLowerCase()} on Flex Vault. Every item is checked by our authenticators before it ships, and delivered PAN-India.`,
+    path: `/browse/${category.slug}`,
+    image: generatedOgImage("category", category.slug),
+  });
+}
 
 function toArray(v: string | string[] | undefined): string[] {
   if (!v) return [];

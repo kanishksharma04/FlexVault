@@ -10,6 +10,7 @@ import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { HypeTicker } from "@/components/hype/hype-ticker";
 import { Toaster } from "@/components/ui/sonner";
 import { SITE_URL } from "@/lib/site";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME } from "@/lib/seo";
 
 const fontDisplay = Anton({
   variable: "--font-display",
@@ -28,26 +29,24 @@ const fontData = Space_Mono({
   subsets: ["latin"],
 });
 
-const TITLE = "Flex Vault";
-const OG_TITLE = "Flex Vault — Drip. Verified. Delivered.";
-const DESCRIPTION =
-  "India's authenticated marketplace for hype culture — sneakers, streetwear, diecast, watches, and accessories. Multi-layer verified, delivered PAN-India in 2-3 days.";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: TITLE,
-  description: DESCRIPTION,
+  // Pages give their own title ("About"); the template adds the site name.
+  // Pages without one, and the home page, use the default.
+  title: { default: DEFAULT_TITLE, template: `%s | ${SITE_NAME}` },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
   openGraph: {
-    title: OG_TITLE,
-    description: DESCRIPTION,
-    siteName: "Flex Vault",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    siteName: SITE_NAME,
     type: "website",
     locale: "en_IN",
   },
   twitter: {
     card: "summary_large_image",
-    title: OG_TITLE,
-    description: DESCRIPTION,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
   },
 };
 

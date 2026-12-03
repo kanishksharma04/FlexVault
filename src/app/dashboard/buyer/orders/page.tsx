@@ -11,6 +11,9 @@ import { formatINR } from "@/lib/money";
 import { OrderAddressForm } from "@/components/dashboard/order-address-form";
 import { BuyerOrderActions } from "@/components/dashboard/buyer-order-actions";
 import { deliveredAt, isDisputable } from "@/lib/business/order-status";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Orders" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

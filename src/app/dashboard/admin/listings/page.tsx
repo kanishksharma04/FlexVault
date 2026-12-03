@@ -5,6 +5,9 @@ import { AdminSearchBar } from "@/components/admin/admin-search-bar";
 import { AdminPagination, PageSummary } from "@/components/admin/admin-pagination";
 import { requirePageRole } from "@/lib/auth-guards";
 import { pageCountFor, parsePagination, type SearchParams } from "@/lib/paginate";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Listings" };
 
 type Props = { searchParams: Promise<SearchParams> };
 

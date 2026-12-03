@@ -1,11 +1,13 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 
 /**
  * What the public verification page may show about a listing's certificate,
  * or null when the listing doesn't exist or wasn't approved. Only public
  * fields are selected: no emails, prices, notes or inspection photos.
+ * Memoized per request: the page and its metadata both read it.
  */
-export async function getCertificateForVerification(listingId: string) {
+export const getCertificateForVerification = cache(async function getCertificateForVerification(listingId: string) {
   if (!listingId || listingId.length > 64) return null;
 
   const listing = await db.listing.findUnique({
@@ -29,4 +31,4 @@ export async function getCertificateForVerification(listingId: string) {
     certificateHash: record.certificateHash,
     approvedAt: record.reviewedAt,
   };
-}
+});

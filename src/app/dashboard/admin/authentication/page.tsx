@@ -5,6 +5,9 @@ import { AuthQueueCard } from "@/components/admin/auth-queue-card";
 import { AdminPagination, PageSummary } from "@/components/admin/admin-pagination";
 import { requirePageRole } from "@/lib/auth-guards";
 import { pageCountFor, parsePagination, type SearchParams } from "@/lib/paginate";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Authentication queue" };
 
 type Props = { searchParams: Promise<SearchParams> };
 

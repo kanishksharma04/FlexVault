@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { robots: NO_INDEX };
 
 // Login, signup and the token pages read the query string and session per request.
 export const instant = false;

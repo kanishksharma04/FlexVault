@@ -1,5 +1,14 @@
 import { PackageSearch, Microscope, ShieldCheck, QrCode } from "lucide-react";
 import { SectionHeading } from "@/components/vault/section-heading";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "How authentication works",
+  description:
+    "No listing goes live until it clears every step: how Flex Vault's authenticators inspect, verify and certify each item before it reaches you.",
+  path: "/authentication",
+});
 
 const STEPS = [
   { icon: PackageSearch, title: "1. Intake", desc: "Every seller ships directly to a Flex Vault authentication hub — items never move buyer-to-seller directly." },

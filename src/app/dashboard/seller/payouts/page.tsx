@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { SELLER_TIER_PAYOUT_DAYS } from "@/lib/business/constants";
 import { commissionAmount } from "@/lib/business/fees";
 import { formatINR } from "@/lib/money";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Payouts" };
 
 function formatDate(date: Date) {
   return new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

@@ -8,6 +8,15 @@ import { PRO_MEMBERSHIP_PRICE_INR, PRO_MEMBERSHIP_COMMISSION_DISCOUNT } from "@/
 import { formatINR, toPaise } from "@/lib/money";
 import { ProDemoNote } from "@/components/vault/pro-demo-note";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Flex Vault Pro",
+  description:
+    "Flex Vault Pro is the upgraded plan for sellers, with perks for listing and selling on the vault.",
+  path: "/pro",
+});
 
 const PERKS = [
   `${(PRO_MEMBERSHIP_COMMISSION_DISCOUNT * 100).toFixed(0)}% lower commission on every sale`,

@@ -1,6 +1,15 @@
 import { SectionHeading } from "@/components/vault/section-heading";
 import { INSURANCE_THRESHOLD_INR } from "@/lib/business/constants";
 import { formatINR, toPaise } from "@/lib/money";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "FAQ",
+  description:
+    "Answers about buying, selling, authentication, shipping, payouts and returns on Flex Vault.",
+  path: "/faq",
+});
 
 const FAQS = [
   { q: "How does authentication work?", a: "Every item ships to a Flex Vault hub first. Authenticators inspect it against verified references before it's cleared for sale — see our full Authentication Process page for details." },

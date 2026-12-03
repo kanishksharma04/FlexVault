@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCachedBlogPost } from "@/lib/queries/cached";
+import { generatedOgImage, NO_INDEX, pageMetadata, shareableImage } from "@/lib/seo";
 import { FallbackImage } from "@/components/ui/fallback-image";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -9,8 +10,15 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await getCachedBlogPost(slug);
-  if (!post || !post.publishedAt) return {};
-  return { title: `${post.title} | Flex Vault Editorial`, description: post.excerpt };
+  if (!post || !post.publishedAt) return { title: "Post not found", robots: NO_INDEX };
+  return pageMetadata({
+    title: post.title,
+    description: post.excerpt,
+    path: `/blog/${post.slug}`,
+    image: shareableImage(post.coverImage, generatedOgImage("blog", post.slug)),
+    type: "article",
+    publishedTime: post.publishedAt,
+  });
 }
 
 export default async function BlogPostPage({ params }: Props) {

@@ -6,6 +6,15 @@ import { CategoryFilterTabs } from "@/components/trend/category-filter-tabs";
 import { MarketMoversFeed } from "@/components/market/market-movers-feed";
 import { ProductCard } from "@/components/vault/product-card";
 import { FeedGridSkeleton } from "@/components/vault/feed-grid-skeleton";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Market",
+  description:
+    "Price moves across the vault over the last 7 days: what's rising and falling in sneakers, streetwear and collectibles.",
+  path: "/market",
+});
 
 type Props = { searchParams: Promise<{ category?: string | string[] }> };
 

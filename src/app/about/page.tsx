@@ -1,4 +1,13 @@
 import { SectionHeading } from "@/components/vault/section-heading";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "About",
+  description:
+    "Flex Vault is India's authenticated marketplace for sneakers, streetwear, diecast, watches and accessories. Every item is verified before it ships.",
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

@@ -7,6 +7,9 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/money";
 import { ShipOrderButton } from "@/components/dashboard/ship-order-button";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Sales" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

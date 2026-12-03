@@ -21,6 +21,7 @@ import { db } from "@/lib/db";
 import { fromPaise } from "@/lib/money";
 import { settleEndedAuctions } from "@/lib/business/auctions";
 import { SITE_URL } from "@/lib/site";
+import { brandedName, generatedOgImage, NO_INDEX, pageMetadata, shareableImage } from "@/lib/seo";
 import { CATALOG_TAG, productTag, revalidateTags } from "@/lib/cache-tags";
 
 const CONDITION_SCHEMA: Record<string, string> = {
@@ -78,11 +79,14 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getCachedProduct(slug);
-  if (!product) return {};
-  return {
-    title: `${product.name} | Flex Vault`,
-    description: product.description,
-  };
+  if (!product) return { title: "Product not found", robots: NO_INDEX };
+  return pageMetadata({
+    title: product.name,
+    description: `${brandedName(product.brand, product.name)}, authenticated by Flex Vault. ${product.description}`,
+    path: `/product/${product.slug}`,
+    image: shareableImage(product.images[0], generatedOgImage("product", product.slug)),
+    imageAlt: product.name,
+  });
 }
 
 /**

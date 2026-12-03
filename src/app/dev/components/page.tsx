@@ -27,6 +27,10 @@ import { Countdown } from "@/components/vault/countdown";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { HazardDivider } from "@/components/vault/hazard-divider";
 import { ProductCard, type ProductCardData } from "@/components/vault/product-card";
+import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Components", robots: NO_INDEX };
 
 export default async function ComponentShowcasePage() {
   // Internal design-system sandbox — not linked from any nav, but without this

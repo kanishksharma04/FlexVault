@@ -5,17 +5,35 @@ import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { getCertificateForVerification } from "@/lib/queries/certificate";
 import { checkCertificate, CERTIFICATE_CODE_LENGTH } from "@/lib/business/certificate";
 import { TierBadge } from "@/components/vault/tier-badge";
-
-export const metadata: Metadata = {
-  title: "Verify a certificate | Flex Vault",
-  description: "Check a Flex Vault certificate of authenticity.",
-  robots: { index: false },
-};
+import { brandedName, generatedOgImage, NO_INDEX, pageMetadata, shareableImage } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ listingId: string }>;
   searchParams: Promise<{ cert?: string | string[] }>;
 };
+
+/**
+ * Titled after the item so a shared certificate link previews well, but
+ * kept out of search results: these pages are for checking one item's
+ * certificate, not for browsing. The ?cert= code is left out of the
+ * canonical URL.
+ */
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
+  const { listingId } = await params;
+  const certificate = await getCertificateForVerification(listingId);
+  if (!certificate) {
+    return { title: "Certificate not found", description: "Flex Vault has no approved authentication for this item.", robots: NO_INDEX };
+  }
+  const { product } = certificate;
+  return pageMetadata({
+    title: `Certificate for ${product.name}`,
+    description: `Check the Flex Vault certificate of authenticity for this ${brandedName(product.brand, product.name)}.`,
+    path: `/verify/${certificate.listingId}`,
+    image: shareableImage(product.images[0], generatedOgImage("product", product.slug)),
+    imageAlt: product.name,
+    robots: NO_INDEX,
+  });
+}
 
 const RESULT = {
   verified: {

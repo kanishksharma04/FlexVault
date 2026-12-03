@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { verifyEmailToken } from "@/lib/account-tokens";
 
-export const metadata: Metadata = { title: "Verify email", robots: { index: false } };
+// noindex comes from the (auth) layout.
+export const metadata: Metadata = { title: "Verify email" };
 
 type Props = { searchParams: Promise<{ token?: string | string[] }> };
 

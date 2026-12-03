@@ -5,6 +5,9 @@ import { EmptyState } from "@/components/vault/empty-state";
 import { ListingsTable } from "@/components/dashboard/listings-table";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Listings" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

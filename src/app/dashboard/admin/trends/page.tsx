@@ -6,6 +6,9 @@ import { TrendWeightsForm } from "@/components/admin/trend-weights-form";
 import { TrendOverrideForm } from "@/components/admin/trend-override-form";
 import { RecomputeTrendsButton } from "@/components/admin/recompute-trends-button";
 import { requirePageRole } from "@/lib/auth-guards";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Trend weights" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;

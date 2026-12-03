@@ -4,6 +4,15 @@ import { getCachedBlogPosts } from "@/lib/queries/cached";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { EmptyState } from "@/components/vault/empty-state";
 import { FallbackImage } from "@/components/ui/fallback-image";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Editorial",
+  description:
+    "Drop coverage, authentication breakdowns and market commentary from the Flex Vault desk.",
+  path: "/blog",
+});
 
 export default async function BlogIndexPage() {
   const posts = await getCachedBlogPosts();

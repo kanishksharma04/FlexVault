@@ -3,6 +3,15 @@ import { ShieldCheck, TrendingUp, Truck } from "lucide-react";
 import { SectionHeading } from "@/components/vault/section-heading";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "How it works",
+  description:
+    "Authentication, secure payments and fast PAN-India delivery: how buying and selling works on Flex Vault.",
+  path: "/how-it-works",
+});
 
 const PILLARS = [
   { icon: ShieldCheck, title: "Trust", desc: "Every listing passes multi-layer authentication before it's purchasable, backed by a digital certificate with a certificate hash and QR." },

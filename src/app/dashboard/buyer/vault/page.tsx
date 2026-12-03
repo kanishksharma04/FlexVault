@@ -3,6 +3,9 @@ import { ShieldOff, ShieldCheck } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getBuyerVaultItems } from "@/lib/queries/buyer";
 import { EmptyState } from "@/components/vault/empty-state";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Digital vault" };
 
 // Per user, rendered on every request, so allowed to block navigation (no instant shell).
 export const instant = false;
