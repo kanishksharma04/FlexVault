@@ -654,6 +654,9 @@ Because this is a demo/portfolio project, a few things are intentionally simulat
 
 ## Future Improvements
 
+[docs/ROADMAP.md](docs/ROADMAP.md) compares the candidates for the next major feature and plans the
+recommended one, real payments and shipping, in daily commits.
+
 - Real payment processing and shipping (orders are currently recorded without any money moving).
 - Trend scores fed by signals from outside the site, not only its own activity.
 - An image optimization pass on the images already committed to `public/images/`.
