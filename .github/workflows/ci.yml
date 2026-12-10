@@ -16,9 +16,12 @@ env:
   AUTH_GOOGLE_ID: ""
   AUTH_GOOGLE_SECRET: ""
 
+# Both jobs pin the Ubuntu release instead of ubuntu-latest, so a new default
+# image can't change the OS (and its apt packages) under us. GitHub only lets
+# hosted runners pin the OS label, not a specific image build.
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -42,7 +45,7 @@ jobs:
         run: npm run build
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -88,8 +91,27 @@ jobs:
       - name: Seed database
         run: npm run db:seed
 
+      # Browsers are cached per OS image and Playwright version, so a cache hit
+      # skips the download. The system libraries Chromium needs still come from
+      # apt on every run, since the runner starts clean.
+      - name: Get Playwright cache key
+        id: playwright
+        run: echo "cache-key=playwright-${ImageOS}-$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright.outputs.cache-key }}
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run E2E tests
         run: npm run test:e2e
