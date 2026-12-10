@@ -270,6 +270,7 @@ configure Prisma, replacing the older `package.json`-based setup.
 |---|---|
 | `npm run dev` | Starts the app locally (with Turbopack, for fast rebuilds) |
 | `npm run build` | Builds the app for production |
+| `npm run vercel-build` | What Vercel runs: applies database migrations on production builds, then builds |
 | `npm run start` | Runs a production build you've already built |
 | `npm run lint` | Checks the code style with ESLint |
 | `npm test` | Runs the automated test suite once |
@@ -422,8 +423,12 @@ Nothing else about the app is tied to Vercel specifically:
    `EMAIL_FROM`) for uploads that survive redeploys, rate limiting, and real order/bid/authentication
    emails — without them, the app still works, just with local-disk uploads, no rate limiting, and
    emails logged to the console instead of sent.
-4. Run `npx prisma migrate deploy` against your production database as part of your build/deploy
-   step.
+4. Run `npx prisma migrate deploy` against your production database before the new code goes
+   live. On Vercel this happens automatically: Vercel runs `npm run vercel-build`
+   ([scripts/vercel-build.sh](scripts/vercel-build.sh)), which applies pending migrations on
+   production builds only, using `DATABASE_URL_UNPOOLED` when it is set, and then builds. A failed
+   migration fails the build, so the previous deployment stays live. Preview builds don't migrate,
+   because they share the production database.
 5. Run `npm run build && npm start`, or just deploy through Vercel's Next.js integration.
 
 ## Design Decisions & Philosophy
