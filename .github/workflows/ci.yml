@@ -65,6 +65,10 @@ jobs:
       DATABASE_URL: "postgresql://flexvault:flexvault@localhost:5432/flexvault_e2e?schema=public"
       AUTH_SECRET: "ci-placeholder-secret-not-used-in-prod"
       NEXTAUTH_URL: "http://localhost:3100"
+      # `next start` runs in production mode, where Auth.js rejects every
+      # request (UntrustedHost) unless AUTH_URL/AUTH_TRUST_HOST/VERCEL is set.
+      # NEXTAUTH_URL alone doesn't count.
+      AUTH_TRUST_HOST: "true"
       AUTH_GOOGLE_ID: ""
       AUTH_GOOGLE_SECRET: ""
 
