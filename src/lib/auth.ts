@@ -18,16 +18,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // Node-only (the edge proxy uses authConfig's callback as-is): on every
     // session read after sign-in, refresh the role/tier/Pro/verified flags
     // from the database, and end the session if the account was archived or
-    // deleted.
+    // deleted, or its password was reset after this session signed in.
     jwt: async (params) => {
       const token = await authConfig.callbacks.jwt(params);
       if (params.user || typeof token.id !== "string") return token;
 
       const user = await db.user.findUnique({
         where: { id: token.id },
-        select: { role: true, sellerTier: true, isProMember: true, emailVerified: true, archivedAt: true },
+        select: { role: true, sellerTier: true, isProMember: true, emailVerified: true, archivedAt: true, sessionVersion: true },
       });
       if (!user || user.archivedAt) return null;
+      // Tokens issued before sessionVersion existed carry none; they belong
+      // to version 0, so a deploy doesn't sign everyone out.
+      if ((token.sessionVersion ?? 0) !== user.sessionVersion) return null;
 
       token.role = user.role;
       token.sellerTier = user.sellerTier;
@@ -81,6 +84,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           sellerTier: user.sellerTier,
           isProMember: user.isProMember,
           emailVerified: user.emailVerified,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),

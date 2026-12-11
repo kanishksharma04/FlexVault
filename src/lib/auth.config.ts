@@ -21,6 +21,7 @@ export const authConfig = {
         token.sellerTier = user.sellerTier as string;
         token.isProMember = user.isProMember as boolean;
         token.isEmailVerified = Boolean(user.emailVerified);
+        token.sessionVersion = typeof user.sessionVersion === "number" ? user.sessionVersion : 0;
       }
       return token;
     },

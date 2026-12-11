@@ -16,7 +16,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     return (
       <div className="text-center">
         <h1 className="font-display text-3xl tracking-wide">PASSWORD UPDATED</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Log in with your new password.</p>
+        <p className="mt-3 text-sm text-muted-foreground">You have been signed out on every device. Log in with your new password.</p>
         <Link href="/login" className="mt-6 inline-block text-sm text-acid hover:underline">
           Log in
         </Link>

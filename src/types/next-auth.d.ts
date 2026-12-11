@@ -17,6 +17,7 @@ declare module "next-auth" {
     sellerTier?: string;
     isProMember?: boolean;
     emailVerified?: Date | null;
+    sessionVersion?: number;
   }
 }
 
@@ -27,5 +28,7 @@ declare module "next-auth/jwt" {
     sellerTier: string;
     isProMember: boolean;
     isEmailVerified?: boolean;
+    /** User.sessionVersion when this session signed in; a reset bumps it. */
+    sessionVersion?: number;
   }
 }

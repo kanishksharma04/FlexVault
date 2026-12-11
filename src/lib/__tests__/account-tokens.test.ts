@@ -68,7 +68,10 @@ describe("consumePasswordReset", () => {
       where: { id: "reset1", usedAt: null, expiresAt: { gt: NOW } },
       data: { usedAt: NOW },
     });
-    expect(mockDb.user.update).toHaveBeenCalledWith({ where: { id: "user1" }, data: { passwordHash: "new-bcrypt-hash" } });
+    expect(mockDb.user.update).toHaveBeenCalledWith({
+      where: { id: "user1" },
+      data: { passwordHash: "new-bcrypt-hash", sessionVersion: { increment: 1 } },
+    });
     // The link came from their inbox, so it proves the address too.
     expect(mockDb.user.updateMany).toHaveBeenCalledWith({ where: { id: "user1", emailVerified: null }, data: { emailVerified: NOW } });
     expect(mockDb.passwordResetToken.deleteMany).toHaveBeenCalledWith({ where: { userId: "user1", id: { not: "reset1" } } });

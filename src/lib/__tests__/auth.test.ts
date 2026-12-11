@@ -52,7 +52,7 @@ describe("jwt callback", () => {
   });
 
   it("refreshes role, tier and Pro status from the database on later requests", async () => {
-    mockDb.user.findUnique.mockResolvedValue({ role: "BUYER", sellerTier: "SILVER", isProMember: true, archivedAt: null });
+    mockDb.user.findUnique.mockResolvedValue({ role: "BUYER", sellerTier: "SILVER", isProMember: true, archivedAt: null, sessionVersion: 0 });
 
     const token = await jwt({ token: staleToken() });
 
@@ -71,6 +71,39 @@ describe("jwt callback", () => {
   });
 });
 
+describe("sessions after a password reset", () => {
+  const dbUser = (sessionVersion: number) => ({
+    role: "BUYER", sellerTier: "BRONZE", isProMember: false, emailVerified: new Date(), archivedAt: null, sessionVersion,
+  });
+
+  it("records the account's session version at sign-in", async () => {
+    expect(await jwt({ token: {}, user: { id: "u1", role: "BUYER", sessionVersion: 3 } })).toMatchObject({ sessionVersion: 3 });
+    // The Google adapter's user always has it; treat a missing one as 0.
+    expect(await jwt({ token: {}, user: { id: "u1", role: "BUYER" } })).toMatchObject({ sessionVersion: 0 });
+  });
+
+  it("keeps a session whose version still matches", async () => {
+    mockDb.user.findUnique.mockResolvedValue(dbUser(2));
+    expect(await jwt({ token: { ...staleToken(), sessionVersion: 2 } })).toMatchObject({ id: "u1", sessionVersion: 2 });
+    expect(mockDb.user.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ sessionVersion: true }) }),
+    );
+  });
+
+  it("ends a session that signed in before the password was reset", async () => {
+    mockDb.user.findUnique.mockResolvedValue(dbUser(1));
+    expect(await jwt({ token: { ...staleToken(), sessionVersion: 0 } })).toBeNull();
+  });
+
+  it("keeps sessions issued before versions existed, until the first reset", async () => {
+    mockDb.user.findUnique.mockResolvedValue(dbUser(0));
+    expect(await jwt({ token: staleToken() })).not.toBeNull();
+
+    mockDb.user.findUnique.mockResolvedValue(dbUser(1));
+    expect(await jwt({ token: staleToken() })).toBeNull();
+  });
+});
+
 describe("email verification in the session", () => {
   it("records whether the email is verified at sign-in", async () => {
     expect(await jwt({ token: {}, user: { id: "u1", role: "BUYER", emailVerified: new Date() } })).toMatchObject({ isEmailVerified: true });
@@ -78,7 +111,7 @@ describe("email verification in the session", () => {
   });
 
   it("picks up a verification on the next request", async () => {
-    mockDb.user.findUnique.mockResolvedValue({ role: "BUYER", sellerTier: "BRONZE", isProMember: false, emailVerified: new Date(), archivedAt: null });
+    mockDb.user.findUnique.mockResolvedValue({ role: "BUYER", sellerTier: "BRONZE", isProMember: false, emailVerified: new Date(), archivedAt: null, sessionVersion: 0 });
     expect(await jwt({ token: { ...staleToken(), isEmailVerified: false } })).toMatchObject({ isEmailVerified: true });
   });
 });

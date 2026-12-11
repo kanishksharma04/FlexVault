@@ -60,7 +60,10 @@ export async function consumePasswordReset(token: unknown, passwordHash: string,
     });
     if (count === 0) return "used";
 
-    await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+    // Bumping sessionVersion signs the account out everywhere: anyone who
+    // was already in (possibly whoever the reset is locking out) has a
+    // session token with the old version, which auth.ts then refuses.
+    await tx.user.update({ where: { id: record.userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
     await tx.user.updateMany({ where: { id: record.userId, emailVerified: null }, data: { emailVerified: now } });
     await tx.passwordResetToken.deleteMany({ where: { userId: record.userId, id: { not: record.id } } });
     return "valid";
