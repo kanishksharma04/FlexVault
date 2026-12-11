@@ -389,6 +389,11 @@ never the shared database in `.env.local` — because these tests create real Or
 [Getting Started](#getting-started)). CI runs this suite in its own job against a throwaway
 Postgres service container (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
+Locally the suite runs against `next dev`, which compiles each page the first time it's opened. So
+before the tests start, `e2e/warm-up.ts` signs in as the demo admin and opens every page the specs
+visit once (a few seconds), so no test waits on a compile. If a spec starts visiting a new page,
+add it to `WARM_UP_ROUTES` there. CI runs against a production build, so it skips this step.
+
 ## Security
 
 - **Rate limiting** — repeated requests from the same IP address to login, sign-up, bidding, search,

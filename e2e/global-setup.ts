@@ -21,9 +21,11 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
+import type { FullConfig } from "@playwright/test";
 import { PrismaClient, ListingType, ListingStatus, Condition } from "@prisma/client";
 import { mockProductImages } from "../src/lib/mock-image";
 import { CHECKOUT_FIXTURE, AUCTION_FIXTURE } from "./fixtures";
+import { warmUpDevServer } from "./warm-up";
 
 const db = new PrismaClient();
 
@@ -54,7 +56,7 @@ async function upsertFixtureProduct(opts: { sku: string; slug: string; name: str
   });
 }
 
-async function main() {
+async function main(config: FullConfig) {
   const category = await db.category.findUnique({ where: { slug: "sneakers" } });
   if (!category) {
     throw new Error("[e2e/global-setup] Expected the 'sneakers' category to exist. Run `npm run db:seed` first.");
@@ -143,6 +145,14 @@ async function main() {
   }
 
   await db.$disconnect();
+
+  // Locally the tests run against `next dev` (CI runs a production build, see
+  // playwright.config.ts), so compile the pages up front instead of mid-test.
+  if (!process.env.CI) {
+    const baseURL = config.projects[0]?.use.baseURL;
+    if (!baseURL) throw new Error("[e2e/global-setup] No baseURL in playwright.config.ts.");
+    await warmUpDevServer(baseURL);
+  }
 }
 
 export default main;
