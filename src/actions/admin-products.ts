@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
 import { mockProductImages } from "@/lib/mock-image";
+import { HYPE_TICKER_TAG } from "@/lib/queries/trend";
 
 export type ProductFormState = { error?: string; success?: boolean };
 
@@ -58,6 +59,7 @@ export async function updateProduct(id: string, data: { name?: string; brand?: s
     },
   });
   revalidatePath("/dashboard/admin/products");
+  updateTag(HYPE_TICKER_TAG); // the ticker shows product names
   return { success: true };
 }
 
@@ -65,5 +67,6 @@ export async function archiveProduct(id: string) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
   await db.product.update({ where: { id }, data: { archivedAt: new Date() } });
   revalidatePath("/dashboard/admin/products");
+  updateTag(HYPE_TICKER_TAG); // drop it from the ticker now, not in a minute
   return { success: true };
 }

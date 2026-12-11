@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import type { HypeTickerEntry } from "@/lib/queries/trend";
+import type { HypeTickerItem } from "@/lib/queries/trend";
 import { cn } from "@/lib/utils";
 
-export function HypeTickerMarquee({ entries }: { entries: HypeTickerEntry[] }) {
+export function HypeTickerMarquee({ entries }: { entries: HypeTickerItem[] }) {
   const loop = [...entries, ...entries];
 
   return (

@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { HYPE_TICKER_TAG } from "@/lib/queries/trend";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 
@@ -49,5 +50,6 @@ export async function overrideTrendScore(productId: string, score: number, reaso
 
   revalidatePath("/dashboard/admin/trends");
   revalidatePath("/trend");
+  updateTag(HYPE_TICKER_TAG);
   return { success: true };
 }
