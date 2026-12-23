@@ -309,7 +309,10 @@ building anything. CI runs this separately from the build step.
   your role, seller tier, and Pro membership status, which `src/proxy.ts` uses for its quick
   redirects. On the server side, that copy is refreshed from the database on every request, and the
   session ends as soon as an account is archived, so a demoted admin or archived user doesn't keep
-  access until their token expires.
+  access until their token expires. After signing in, the login page sends you back to the page you
+  came from (`callbackUrl`) with a full page load, so no logged-out redirect the browser cached
+  earlier gets replayed. Only paths on this site are accepted there (`src/lib/safe-redirect.ts`),
+  so the login page can't be used to bounce people to another site.
 - **Why the login config is split in two**: `src/lib/auth.config.ts` holds only the lightweight
   parts of the login setup, so `src/proxy.ts` — which runs on Next.js's fast "Edge" runtime — can
   check who's logged in without pulling in the database library or the password-hashing library

@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
+export const SIGN_IN_TIMEOUT = 20_000;
+
 export async function loginAs(page: Page, email: string, password: string, redirectTo = "/") {
   // Get the Auth.js CSRF cookie into this browser context before the page
   // loads. Otherwise each of the page's first /api/auth/session calls issues
@@ -13,5 +15,9 @@ export async function loginAs(page: Page, email: string, password: string, redir
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(new RegExp(`${redirectTo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+  // Sign-in ends with a full page load of the target, which a busy `next dev`
+  // can take longer than the default 5 s to render.
+  await expect(page).toHaveURL(new RegExp(`${redirectTo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), {
+    timeout: SIGN_IN_TIMEOUT,
+  });
 }

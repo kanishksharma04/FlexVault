@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { navigateAfterSignIn } from "@/lib/safe-redirect";
 import { registerUser, type SignupState } from "@/actions/auth";
 
 const initialState: SignupState = {};
@@ -37,8 +38,8 @@ export default function SignupPage() {
         return;
       }
       toast.success("Account created. Check your inbox to verify your email.");
-      router.push(role === "SELLER" ? "/dashboard/seller" : "/dashboard/buyer");
-      router.refresh();
+      // A full page load so the dashboard sees the new session (see navigateAfterSignIn).
+      navigateAfterSignIn(role === "SELLER" ? "/dashboard/seller" : "/dashboard/buyer");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.success]);

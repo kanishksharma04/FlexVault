@@ -1,18 +1,18 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { navigateAfterSignIn, safeCallbackPath } from "@/lib/safe-redirect";
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
-  const callbackUrl = params.get("callbackUrl") ?? "/";
+  const callbackUrl = safeCallbackPath(params.get("callbackUrl"));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,8 +34,9 @@ function LoginForm() {
       return;
     }
     toast.success("Welcome back to the vault.");
-    router.push(callbackUrl);
-    router.refresh();
+    // A full page load, not router.push: the router may still hold the
+    // logged-out redirect it prefetched for this page (see navigateAfterSignIn).
+    navigateAfterSignIn(callbackUrl);
   }
 
   return (
