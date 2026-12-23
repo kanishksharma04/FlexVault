@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
-import { loginAs } from "./helpers";
+import { clickWhenHydrated, loginAs } from "./helpers";
 import { BUYER, AUCTION_SELLER, AUCTION_FIXTURE } from "./fixtures";
 
 async function openBidForm(page: Page) {
-  await page.getByRole("button", { name: "Place Bid" }).click();
+  await clickWhenHydrated(page.getByRole("button", { name: "Place Bid" }));
 }
 
 async function readTopBid(page: Page): Promise<number> {

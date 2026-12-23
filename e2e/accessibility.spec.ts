@@ -27,6 +27,43 @@ const PAGES: { name: string; path: string; as?: Account; cart?: boolean }[] = [
 
 const BLOCKING = new Set(["serious", "critical"]);
 
+/**
+ * Waits for the finished page rather than a frame mid-stream or mid-fade.
+ * (Not "networkidle": route prefetches keep the network busy for a while,
+ * and on a slow CI runner it sometimes never settles.)
+ */
+async function waitUntilSettled(page: Page) {
+  // "load" fires once the whole streamed HTML response has arrived.
+  await page.waitForLoadState("load");
+  await page.waitForFunction(
+    () => {
+      const busy =
+        // A streamed Suspense fallback not yet swapped for its content...
+        document.querySelector('template[id^="B:"]') !== null ||
+        // ...a CSS or Web Animations entry animation still running (endless
+        // ones such as pulses excepted)...
+        document
+          .getAnimations()
+          .some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity) ||
+        // ...or a Framer Motion fade part-way through (it sets inline opacity).
+        Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]')).some((el) => {
+          const opacity = parseFloat(el.style.opacity);
+          return opacity > 0 && opacity < 1;
+        });
+      // Staggered fades start one after another, so require a quiet half second.
+      const w = window as unknown as { __a11ySettledSince?: number };
+      if (busy) {
+        w.__a11ySettledSince = undefined;
+        return false;
+      }
+      w.__a11ySettledSince ??= performance.now();
+      return performance.now() - w.__a11ySettledSince >= 500;
+    },
+    undefined,
+    { polling: 100 }
+  );
+}
+
 /** Applies the theme before any page script runs, the way the stored preference does. */
 async function useTheme(page: Page, theme: Theme, cart: boolean) {
   await page.addInitScript(
@@ -60,15 +97,8 @@ for (const theme of THEMES) {
         if (target.as) await loginAs(page, target.as.email, target.as.password, target.path);
         else await page.goto(target.path);
 
-        // Streamed sections and entry fades settle shortly after load; scan the
-        // finished page, not a frame mid-animation.
-        await page.waitForLoadState("networkidle");
+        await waitUntilSettled(page);
         await expect(page.locator("main#main-content")).toBeVisible();
-        await page.waitForFunction(() =>
-          document
-            .getAnimations()
-            .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity)
-        );
         expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(theme === "dark");
 
         // WCAG 2.1 A/AA rules, plus axe's heading-order check.
@@ -103,7 +133,7 @@ test.describe("keyboard focus", () => {
   for (const path of ["/", "/login"]) {
     test(`every tab stop on ${path} has a visible focus indicator`, async ({ page }) => {
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      await waitUntilSettled(page);
       const missing: string[] = [];
       for (let i = 0; i < 15; i++) {
         await page.keyboard.press("Tab");

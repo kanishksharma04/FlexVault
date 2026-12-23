@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 export const SIGN_IN_TIMEOUT = 20_000;
@@ -20,4 +20,19 @@ export async function loginAs(page: Page, email: string, password: string, redir
   await expect(page).toHaveURL(new RegExp(`${redirectTo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), {
     timeout: SIGN_IN_TIMEOUT,
   });
+}
+
+/**
+ * Clicks a control once React has hydrated it. Straight after a full page
+ * load (which is how sign-in now ends), a button can be visible before React
+ * attaches its handlers, and a click then does nothing. React marks each
+ * hydrated element with a `__reactProps$…` key, so wait for that first.
+ */
+export async function clickWhenHydrated(locator: Locator) {
+  await expect
+    .poll(() => locator.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps$"))), {
+      timeout: SIGN_IN_TIMEOUT,
+    })
+    .toBe(true);
+  await locator.click();
 }

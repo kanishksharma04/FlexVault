@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAs } from "./helpers";
+import { clickWhenHydrated, loginAs } from "./helpers";
 import { BUYER, CHECKOUT_FIXTURE } from "./fixtures";
 import { insuranceFee as insuranceFeeFor } from "../src/lib/business/fees";
 import { formatINR } from "../src/lib/money";
@@ -27,10 +27,10 @@ async function fillShipping(page: import("@playwright/test").Page) {
 test.describe.serial("Checkout", () => {
   test("blocks continuing past shipping when required fields are missing", async ({ page }) => {
     await loginAs(page, BUYER.email, BUYER.password, `/product/${CHECKOUT_FIXTURE.productSlug}`);
-    await page.getByRole("button", { name: "Cop It", exact: true }).click();
+    await clickWhenHydrated(page.getByRole("button", { name: "Cop It", exact: true }));
 
     await page.goto("/checkout");
-    await page.getByRole("button", { name: "Continue to Payment" }).click();
+    await clickWhenHydrated(page.getByRole("button", { name: "Continue to Payment" }));
 
     await expect(page.getByText("Fill in all required shipping fields.")).toBeVisible();
     // Still on the shipping step — didn't advance.
@@ -42,7 +42,7 @@ test.describe.serial("Checkout", () => {
     await expect(page.getByRole("heading", { name: CHECKOUT_FIXTURE.productName, level: 1 })).toBeVisible();
 
     // Adding an item opens the cart drawer automatically.
-    await page.getByRole("button", { name: "Cop It", exact: true }).click();
+    await clickWhenHydrated(page.getByRole("button", { name: "Cop It", exact: true }));
     await page.getByRole("link", { name: "Checkout" }).click();
     await expect(page).toHaveURL(/\/checkout$/);
 

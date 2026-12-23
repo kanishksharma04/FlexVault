@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { AUCTION_SELLER } from "./fixtures";
-import { SIGN_IN_TIMEOUT } from "./helpers";
+import { clickWhenHydrated, SIGN_IN_TIMEOUT } from "./helpers";
 
 // Regression: while logged out, the router caches the server's redirect from
 // /dashboard/seller to /login (from a prefetch of the footer link, or from
@@ -11,10 +11,11 @@ test("signing in reaches the callback page even after it was prefetched logged o
   await page.goto("/api/auth/csrf");
   await page.goto("/");
 
-  // Logged out, the footer link lands on the login page, and the router now
-  // holds that redirect for /dashboard/seller.
-  await page.getByRole("contentinfo").getByRole("link", { name: "Seller Dashboard" }).click();
-  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fdashboard%2Fseller$/);
+  // Logged out, the footer link (a client-side navigation once hydrated)
+  // lands on the login page, and the router now holds that redirect for
+  // /dashboard/seller.
+  await clickWhenHydrated(page.getByRole("contentinfo").getByRole("link", { name: "Seller Dashboard" }));
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fdashboard%2Fseller$/, { timeout: SIGN_IN_TIMEOUT });
 
   await page.getByLabel("Email").fill(AUCTION_SELLER.email);
   await page.getByLabel("Password").fill(AUCTION_SELLER.password);
