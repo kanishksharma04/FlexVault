@@ -27,6 +27,16 @@ export function calcTrendScore(
   return Math.max(0, Math.min(100, Math.round(raw * 10) / 10));
 }
 
+/**
+ * A trend score is any number from 0 to 100, fractions included (the
+ * recompute job writes values like 71.7).
+ */
+export const TREND_SCORE_ERROR = "Score must be a number between 0 and 100.";
+
+export function isValidTrendScore(score: unknown): score is number {
+  return typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= 100;
+}
+
 export function trendTemperature(score: number): "cold" | "warm" | "hot" | "blazing" {
   if (score >= 85) return "blazing";
   if (score >= 65) return "hot";

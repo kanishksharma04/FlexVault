@@ -3,6 +3,7 @@ import {
   adjustSentiment,
   calcTrendScore,
   deriveTrendInputs,
+  isValidTrendScore,
   recomputedReasonSummary,
   scaleEngagementGrowth,
   scaleMentionVelocity,
@@ -33,6 +34,16 @@ describe("calcTrendScore", () => {
         { mentionVelocityWeight: 1, sentimentWeight: 1, engagementWeight: 1 }
       )
     ).toBe(100);
+  });
+});
+
+describe("isValidTrendScore", () => {
+  it("accepts any number from 0 to 100, fractions included", () => {
+    for (const score of [0, 50, 71.7, 99.95, 100]) expect(isValidTrendScore(score)).toBe(true);
+  });
+
+  it("rejects out-of-range and non-numbers", () => {
+    for (const score of [-0.1, 100.01, NaN, Infinity, "50", null, undefined]) expect(isValidTrendScore(score)).toBe(false);
   });
 });
 

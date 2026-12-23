@@ -89,7 +89,7 @@ export function ProductsTable({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="baseTrendScore">Base Trend Score</Label>
-              <Input id="baseTrendScore" name="baseTrendScore" type="number" defaultValue={50} min={0} max={100} />
+              <Input id="baseTrendScore" name="baseTrendScore" type="number" defaultValue={50} min={0} max={100} step="any" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="description">Description</Label>
@@ -155,12 +155,16 @@ export function ProductsTable({
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
                 startTransition(async () => {
-                  await updateProduct(editing.id, {
+                  const res = await updateProduct(editing.id, {
                     name: String(fd.get("name")),
                     brand: String(fd.get("brand")),
                     baseTrendScore: Number(fd.get("baseTrendScore")),
                     description: String(fd.get("description")),
                   });
+                  if ("error" in res) {
+                    toast.error(res.error);
+                    return;
+                  }
                   toast.success("Product updated.");
                   setEditing(null);
                 });
@@ -177,7 +181,8 @@ export function ProductsTable({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-trend">Base Trend Score</Label>
-                <Input id="edit-trend" name="baseTrendScore" type="number" defaultValue={editing.baseTrendScore} min={0} max={100} />
+                {/* step="any": scores are fractional (e.g. 71.7), and the default step of 1 would block the submit. */}
+                <Input id="edit-trend" name="baseTrendScore" type="number" defaultValue={editing.baseTrendScore} min={0} max={100} step="any" />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-desc">Description</Label>

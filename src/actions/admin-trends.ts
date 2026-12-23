@@ -5,6 +5,7 @@ import { CATALOG_TAG, HYPE_TICKER_TAG, expireTags } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { recomputeTrendScores } from "@/lib/business/trend-job";
+import { TREND_SCORE_ERROR, isValidTrendScore } from "@/lib/business/trend";
 
 export async function updateTrendWeights(formData: FormData) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
@@ -34,9 +35,7 @@ export async function updateTrendWeights(formData: FormData) {
 export async function overrideTrendScore(productId: string, score: number, reasonSummary: string) {
   if (!(await assertAdmin())) return { error: "Not authorized." };
 
-  if (!Number.isFinite(score) || score < 0 || score > 100) {
-    return { error: "Score must be a number between 0 and 100." };
-  }
+  if (!isValidTrendScore(score)) return { error: TREND_SCORE_ERROR };
   if (typeof productId !== "string" || !productId) return { error: "Pick a product." };
   const product = await db.product.findUnique({ where: { id: productId }, select: { archivedAt: true } });
   if (!product || product.archivedAt) return { error: "That product no longer exists." };

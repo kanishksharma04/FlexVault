@@ -21,7 +21,7 @@ export function TrendOverrideForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="override-score">Score (0-100)</Label>
-          <Input id="override-score" type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} />
+          <Input id="override-score" type="number" min={0} max={100} step="any" value={score} onChange={(e) => setScore(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="override-reason">Reason</Label>

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth-guards";
 import { slugify } from "@/lib/slugify";
 import { mockProductImages } from "@/lib/mock-image";
+import { TREND_SCORE_ERROR, isValidTrendScore } from "@/lib/business/trend";
 import { CATALOG_TAG, HYPE_TICKER_TAG, expireTags } from "@/lib/cache-tags";
 
 export type ProductFormState = { error?: string; success?: boolean };
@@ -16,9 +17,12 @@ export async function createProduct(_prev: ProductFormState, formData: FormData)
   const brand = String(formData.get("brand") ?? "").trim();
   const categoryId = String(formData.get("categoryId") ?? "");
   const description = String(formData.get("description") ?? "").trim();
-  const baseTrendScore = Number(formData.get("baseTrendScore") ?? 50);
+  // Left empty, a new product starts at the neutral 50.
+  const scoreInput = String(formData.get("baseTrendScore") ?? "").trim();
+  const baseTrendScore = scoreInput === "" ? 50 : Number(scoreInput);
 
   if (!name || !brand || !categoryId) return { error: "Name, brand, and category are required." };
+  if (!isValidTrendScore(baseTrendScore)) return { error: TREND_SCORE_ERROR };
 
   await db.product.create({
     data: {
@@ -26,7 +30,7 @@ export async function createProduct(_prev: ProductFormState, formData: FormData)
       brand,
       categoryId,
       description: description || `${name} — authenticated by Flex Vault.`,
-      baseTrendScore: Number.isFinite(baseTrendScore) ? baseTrendScore : 50,
+      baseTrendScore,
       slug: slugify(`${name}-${Date.now()}`),
       sku: `FV-${slugify(brand)}-${Math.floor(Math.random() * 90000 + 10000)}`.toUpperCase(),
       images: mockProductImages(name, name, 4),
@@ -43,8 +47,8 @@ export async function updateProduct(id: string, data: { name?: string; brand?: s
 
   if (data.name !== undefined && !data.name.trim()) return { error: "Name cannot be empty." };
   if (data.brand !== undefined && !data.brand.trim()) return { error: "Brand cannot be empty." };
-  if (data.baseTrendScore !== undefined && !Number.isFinite(data.baseTrendScore)) {
-    return { error: "Enter a valid trend score." };
+  if (data.baseTrendScore !== undefined && !isValidTrendScore(data.baseTrendScore)) {
+    return { error: TREND_SCORE_ERROR };
   }
 
   // Whitelist fields explicitly instead of forwarding `data` as-is — Prisma
