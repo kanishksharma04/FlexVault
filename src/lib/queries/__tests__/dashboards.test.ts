@@ -196,6 +196,21 @@ describe("admin queries", () => {
     expect(whereOf(mockDb.review.count)).toEqual({ status: { in: ["OPEN", "UNDER_REVIEW"] } });
   });
 
+  it("leaves cancelled and returned orders out of GMV but not out of the order count", async () => {
+    mockDb.listing.count.mockResolvedValue(0);
+    mockDb.user.count.mockResolvedValue(0);
+    mockDb.order.count.mockResolvedValue(5);
+    mockDb.review.count.mockResolvedValue(0);
+    mockDb.order.aggregate.mockResolvedValue({ _sum: { price: 250_000 } });
+    const stats = await getAdminStats();
+    expect(stats).toMatchObject({ totalOrders: 5, gmv: 250_000 });
+    expect(mockDb.order.aggregate).toHaveBeenCalledWith({
+      where: { status: { notIn: ["CANCELLED", "RETURNED"] } },
+      _sum: { price: true },
+    });
+    expect(mockDb.order.count).toHaveBeenCalledWith();
+  });
+
   it("pages the authentication queue oldest first, in a stable order", async () => {
     mockDb.authenticationRecord.count.mockResolvedValue(31);
     const queue = await getAuthQueue({ skip: 20, take: 10 });

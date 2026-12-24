@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import type { PageRequest } from "@/lib/paginate";
+import { REVERSED_ORDER_STATUSES } from "@/lib/business/order-status";
 
 export async function getAdminStats() {
   const [pendingAuth, activeListings, totalUsers, totalOrders, openDisputes, gmv] = await Promise.all([
@@ -8,7 +9,10 @@ export async function getAdminStats() {
     db.user.count({ where: { archivedAt: null } }),
     db.order.count(),
     db.review.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
-    db.order.aggregate({ _sum: { price: true } }),
+    // GMV counts what actually sold: cancelled and returned orders were never
+    // paid out, so they're left out. Total Orders still counts every order,
+    // to match the orders list it links to.
+    db.order.aggregate({ where: { status: { notIn: [...REVERSED_ORDER_STATUSES] } }, _sum: { price: true } }),
   ]);
 
   return {
