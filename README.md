@@ -228,7 +228,7 @@ LICENSE                  MIT
 
 ### What you need first
 
-- Node.js 20 or newer (the CI pipeline uses Node 22)
+- Node.js 22 or newer (`@vercel/blob` 3 requires it; CI and Vercel both run Node 22)
 - A PostgreSQL database you can connect to (local or hosted — a free one from
   [Neon](https://neon.tech) or [Supabase](https://supabase.com) works fine)
 
