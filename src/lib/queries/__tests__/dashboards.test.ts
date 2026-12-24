@@ -123,14 +123,23 @@ describe("seller dashboard queries", () => {
     expect(whereOf(mockDb.listing.count, 1)).toEqual({ sellerId: "s1", status: "PENDING_AUTH", archivedAt: null });
   });
 
+  it("leaves cancelled and returned orders out of sales, revenue and payout", async () => {
+    await getSellerStats("s1");
+    expect(whereOf(mockDb.order.findMany)).toEqual({
+      listing: { sellerId: "s1" },
+      status: { notIn: ["CANCELLED", "RETURNED"] },
+    });
+  });
+
   describe("getSellerSalesByDay", () => {
+    // 2 Dec 2026, 17:30 in India.
     beforeEach(() => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
     });
     afterEach(() => vi.useRealTimers());
 
-    it("returns one total per day for the window, oldest first, including empty days", async () => {
+    it("returns one total per India calendar day for the window, oldest first, including empty days", async () => {
       mockDb.order.findMany.mockResolvedValue([
         { createdAt: new Date("2026-12-02T09:00:00Z"), price: 300 },
         { createdAt: new Date("2026-12-02T10:00:00Z"), price: 200 },
@@ -142,7 +151,36 @@ describe("seller dashboard queries", () => {
         { date: "2026-12-01", total: 0 },
         { date: "2026-12-02", total: 500 },
       ]);
-      expect(whereOf(mockDb.order.findMany)).toEqual({ listing: { sellerId: "s1" }, createdAt: { gte: new Date("2026-11-29T12:00:00Z") } });
+      // From midnight in India on the oldest day (18:30 UTC the day before),
+      // counting only orders that weren't cancelled or returned.
+      expect(whereOf(mockDb.order.findMany)).toEqual({
+        listing: { sellerId: "s1" },
+        status: { notIn: ["CANCELLED", "RETURNED"] },
+        createdAt: { gte: new Date("2026-11-29T18:30:00Z") },
+      });
+    });
+
+    it("puts an order on the day it was placed in India, not the UTC day", async () => {
+      mockDb.order.findMany.mockResolvedValue([
+        // 1 Dec, 23:00 UTC is already 2 Dec, 04:30 in India.
+        { createdAt: new Date("2026-12-01T23:00:00Z"), price: 700 },
+        // 1 Dec, 18:29 UTC is still 1 Dec, 23:59 in India.
+        { createdAt: new Date("2026-12-01T18:29:00Z"), price: 40 },
+      ]);
+      expect(await getSellerSalesByDay("s1", 2)).toEqual([
+        { date: "2026-12-01", total: 40 },
+        { date: "2026-12-02", total: 700 },
+      ]);
+    });
+
+    it("rolls over to a new day at midnight in India", async () => {
+      // 2 Dec, 19:00 UTC is 3 Dec, 00:30 in India: today is 3 Dec there.
+      vi.setSystemTime(new Date("2026-12-02T19:00:00Z"));
+      mockDb.order.findMany.mockResolvedValue([{ createdAt: new Date("2026-12-02T18:45:00Z"), price: 90 }]);
+      expect(await getSellerSalesByDay("s1", 2)).toEqual([
+        { date: "2026-12-02", total: 0 },
+        { date: "2026-12-03", total: 90 },
+      ]);
     });
   });
 });

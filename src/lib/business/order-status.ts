@@ -34,6 +34,17 @@ export function isFinalStatus(status: OrderStatus): boolean {
   return nextStatuses(status).length === 0;
 }
 
+/**
+ * Orders that didn't end in a sale: cancelled before shipping, or returned and
+ * refunded after a dispute. Sales counts, revenue and payout totals leave
+ * them out. (A DISPUTED order still counts until it's resolved as RETURNED.)
+ */
+export const REVERSED_ORDER_STATUSES: readonly OrderStatus[] = ["CANCELLED", "RETURNED"];
+
+export function isReversedOrder(status: OrderStatus): boolean {
+  return REVERSED_ORDER_STATUSES.includes(status);
+}
+
 export type TrackingEvent = { status: OrderStatus; label: string; at: string };
 
 /** One entry for an order's trackingEvents timeline. */

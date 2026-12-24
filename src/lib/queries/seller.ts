@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
 import { netPayout } from "@/lib/business/fees";
+import { istDay, istDayStart } from "@/lib/business/market";
+import { REVERSED_ORDER_STATUSES } from "@/lib/business/order-status";
+
+/** A seller's orders that count as sales: not cancelled, not returned. */
+function countedSales(sellerId: string) {
+  return { listing: { sellerId }, status: { notIn: [...REVERSED_ORDER_STATUSES] } };
+}
 
 export async function getSellerListings(sellerId: string) {
   return db.listing.findMany({
@@ -44,7 +51,9 @@ export async function getSellerStats(sellerId: string) {
   const [activeListings, pendingAuth, orders, listings] = await Promise.all([
     db.listing.count({ where: { sellerId, status: "ACTIVE", archivedAt: null } }),
     db.listing.count({ where: { sellerId, status: "PENDING_AUTH", archivedAt: null } }),
-    db.order.findMany({ where: { listing: { sellerId } }, select: { price: true, commissionRate: true, status: true } }),
+    // Cancelled and returned orders paid the seller nothing, so they're left
+    // out of the sales count, revenue and payout.
+    db.order.findMany({ where: countedSales(sellerId), select: { price: true, commissionRate: true, status: true } }),
     db.listing.count({ where: { sellerId, archivedAt: null } }),
   ]);
 
@@ -66,20 +75,21 @@ export async function getSellerStats(sellerId: string) {
   };
 }
 
+/**
+ * Revenue per calendar day in India (IST), for the last `days` days including
+ * today, oldest first. Cancelled and returned orders are left out.
+ */
 export async function getSellerSalesByDay(sellerId: string, days = 14) {
-  const since = new Date(Date.now() - days * 86_400_000);
+  const now = new Date();
   const orders = await db.order.findMany({
-    where: { listing: { sellerId }, createdAt: { gte: since } },
+    where: { ...countedSales(sellerId), createdAt: { gte: istDayStart(now, days - 1) } },
     select: { createdAt: true, price: true },
   });
 
   const buckets = new Map<string, number>();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86_400_000);
-    buckets.set(d.toISOString().slice(0, 10), 0);
-  }
+  for (let i = days - 1; i >= 0; i--) buckets.set(istDay(istDayStart(now, i)), 0);
   for (const o of orders) {
-    const key = o.createdAt.toISOString().slice(0, 10);
+    const key = istDay(o.createdAt);
     if (buckets.has(key)) buckets.set(key, (buckets.get(key) ?? 0) + o.price);
   }
   return Array.from(buckets.entries()).map(([date, total]) => ({ date, total }));

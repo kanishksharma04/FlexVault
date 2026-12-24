@@ -8,7 +8,9 @@ import {
   isDisputable,
   isFinalStatus,
   isOrderStatus,
+  isReversedOrder,
   nextStatuses,
+  REVERSED_ORDER_STATUSES,
   trackingEvent,
 } from "../order-status";
 
@@ -102,4 +104,15 @@ describe("isDisputable", () => {
       expect(isDisputable(status, daysAgo(1), now)).toBe(false);
     }
   );
+});
+
+describe("reversed orders", () => {
+  it("are the cancelled and returned ones, both final", () => {
+    expect([...REVERSED_ORDER_STATUSES].sort()).toEqual(["CANCELLED", "RETURNED"]);
+    for (const status of REVERSED_ORDER_STATUSES) expect(isFinalStatus(status)).toBe(true);
+  });
+
+  it.each(ALL)("%s", (status) => {
+    expect(isReversedOrder(status)).toBe(status === "CANCELLED" || status === "RETURNED");
+  });
 });
